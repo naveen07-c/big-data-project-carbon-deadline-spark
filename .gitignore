@@ -1,0 +1,22 @@
+# Generated binary artifacts (rebuild with scripts/*.py)
+*.docx
+!docs/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors
+*.swp
+*~
+
+# Temporary
+*.log
+tmp/
