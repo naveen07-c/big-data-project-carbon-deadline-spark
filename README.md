@@ -14,12 +14,14 @@ big_data_project/
 ├── report/
 │   ├── implementation_research.md   ← detailed implementation research (Spark internals, RAPL,
 │   │                                   carbon APIs, existing systems, architecture)
-│   └── literature_review.md         ← full literature review (Markdown source)
+│   └── implementation_summary.md    ← decision-ready executive summary + citation corrections
 ├── docs/                            ← deliverable documents
 │   ├── BD-01 Project Write-up (.docx)       ← 3-page academic project write-up
 │   ├── Literature review (.docx)            ← formatted literature review
 │   ├── 00_scope.md … 04_section_contracts.md ← researchwrite foundation files
-│   └── literature_review_linked.md          ← Markdown with clickable [N] citations
+│   ├── literature_review.md                 ← full literature review (Markdown source)
+│   ├── literature_review_linked.md          ← Markdown with clickable [N] citations
+│   └── *.docx.b64                           ← base64 backups of the .docx artifacts
 ├── sources/                         ← QA logs & verification
 │   ├── review_qa.md                 ← content QA log
 │   └── final_verification.md        ← source verification (5 papers, all ≥ Nov 2025)
@@ -27,7 +29,9 @@ big_data_project/
     ├── bd01_match_bd36_style.py     ← generates BD-01 write-up .docx
     ├── create_docx.py               ← generates literature review .docx
     ├── verify_sources.py            ← verifies all cited papers on arXiv
-    └── add_citation_links.py        ← converts [N] citations to hyperlinks
+    ├── add_citation_links.py        ← converts [N] citations to hyperlinks
+    ├── project_writeup.py           ← earlier write-up generator variant
+    └── decode_docx.sh               ← restores .docx from the .b64 backups
 ```
 
 ---
