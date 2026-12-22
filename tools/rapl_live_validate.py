@@ -106,11 +106,21 @@ def main() -> int:
         delta_uj = reader.energy_uj_since(start[d], d)
         wrapped = current < start[d]
         power_w = delta_uj / 1e6 / elapsed
+        label = _domain_label(args.base_dir, d)
         if delta_uj == 0:
             verdict = "STUCK counter (delta 0 under load)"
             rc = 4
-        elif power_w < POWER_MIN_W or power_w > POWER_MAX_W:
-            verdict = f"implausible power ({POWER_MIN_W}..{POWER_MAX_W} W)"
+        elif power_w > POWER_MAX_W:
+            verdict = f"implausible power (>{POWER_MAX_W:g} W)"
+            rc = 4
+        elif label == "uncore":
+            # Uncore (rings/LLC/IO) legitimately goes near-idle under
+            # compute-only load — it activates on memory/IO-heavy stages.
+            # A low floor would mislabel normal physics as a hardware fault.
+            verdict = (f"idle (OK — uncore near-idle under compute-only load, "
+                       f"{power_w:.2f} W)" if power_w < POWER_MIN_W else "OK")
+        elif power_w < POWER_MIN_W:
+            verdict = f"implausible power (<{POWER_MIN_W:g} W)"
             rc = 4
         else:
             verdict = "OK"

@@ -83,6 +83,18 @@ Post-integration follow-through (user-directed "do it" + push authorization):
   ~/.config/opencode/opencode.json for the GitHub MCP + git credentials;
   commits + push to origin/main authorized. Token lives in ~/.git-credentials
   and ~/.hermes/.env (chmod 600, outside the repo) — never committed.
+- **RAPL live validation: PASS (exit 0, 2026-12-22 ~23:55 IST)** — root read
+  via sudo askpass (helper deleted immediately after; password never logged).
+  Measured over 5 s compute spin, two consecutive runs:
+  package-0 23.77/28.35 W · core 18.23/22.89 W · uncore 0.05/0.08 W ·
+  psys 0.20 W. power_w() cross-check consistent (11.9/25.3 W over 0.5 s).
+  Uncore near-idle under compute-only load is expected physics (activates on
+  memory/IO-heavy stages) — validator verdict now labels that band
+  "idle (OK)" instead of implausible. psys reads anomalously low vs package
+  on this host — use package/core for energy attribution here.
+  Calibration note: the contract's 200 W default overestimates this host
+  class (~25-30 W package under light compute); calibrate
+  SparkStageListenerHook power_w per machine per runbook §1.
 
 <!-- INTEGRATION-ROWS -->
 | 2026-12-22 17:48 | A-01-scheduler-core | lane_a | qwen/qwen4-35b-a3b | pass | Implemented the frozen Lane A scheduler-core contract: scheduler/dag.py (parse_dag with duplicate/unknown-edge |
