@@ -1,0 +1,1 @@
+# BD-01 shared contracts package. FROZEN — orchestrator-only.
