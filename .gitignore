@@ -6,8 +6,12 @@
 __pycache__/
 *.pyc
 *.pyo
-.venv/
-venv/
+.venv*/
+venv*/
+
+# Generated experiment artifacts (rebuild: integration.spark_harness CLI,
+# see docs/CLUSTER_RUNBOOK.md §2)
+experiments/results/
 
 # OS
 .DS_Store
@@ -20,3 +24,10 @@ Thumbs.db
 # Temporary
 *.log
 tmp/
+
+# Secrets (never commit)
+.env
+
+# Multi-agent orchestration runtime (never commit)
+.worktrees/
+.agent-ops/

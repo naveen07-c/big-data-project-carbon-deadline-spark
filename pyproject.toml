@@ -1,0 +1,13 @@
+[project]
+name = "bd01-carbon-deadline-spark"
+version = "0.1.0"
+description = "BD-01: carbon- and deadline-aware task scheduling for Apache Spark 3.5"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pyyaml>=6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
