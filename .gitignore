@@ -1,5 +1,7 @@
 # Generated binary artifacts (rebuild with scripts/*.py)
 *.docx
+*.b64
+docs/literature_review_linked.md
 !docs/.gitkeep
 
 # Python

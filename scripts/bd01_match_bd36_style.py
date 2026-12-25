@@ -286,7 +286,7 @@ def create_document():
     doc.add_heading("3. Novelty of This Project", level=1)
 
     add_content_paragraph(doc,
-        "This project designs and implements a deadline-constrained, carbon-aware Spark scheduler that shifts deferrable stages to low-carbon periods using real carbon-intensity traces, subject to explicit user deadlines, with RAPL-measured energy validation. Key novelties over DSFS [6]:")
+        "This project designs a deadline-constrained, carbon-aware Spark scheduler that shifts deferrable stages to low-carbon periods using real carbon-intensity traces, subject to explicit user deadlines, with RAPL-measured energy validation. Key novelties over DSFS [6]:")
 
     novelties = [
         "Carbon-aware, not just energy-aware: Integrates real-time / forecasted grid carbon intensity (gCO₂/kWh) as a first-class scheduling objective.",
@@ -321,7 +321,7 @@ def create_document():
     add_content_paragraph(doc, "The problem is characterized along four dimensions:")
 
     factors = [
-        ("Carbon–Energy Decoupling", "Grid carbon intensity (CI) varies 2–5× daily (e.g., India: 600–900 gCO₂/kWh peak vs. 200–300 gCO₂/kWh solar hours). Minimizing energy ≠ minimizing CO₂. DSFS [6] ignores CI entirely."),
+        ("Carbon–Energy Decoupling", "Grid carbon intensity (CI) varies through the day (all-India weighted-average emission factor: 0.675 tCO₂/MWh, CEA CO₂ Baseline Database v22.0, FY 2025-26). Minimizing energy ≠ minimizing CO₂. DSFS [6] ignores CI entirely."),
         ("Deadline–Carbon Tension", "Deferring stages to low-CI windows increases makespan. Tight deadlines (e.g., 1.2× baseline) constrain shifting. The feasible carbon-reduction region shrinks as deadline slack decreases [1][4]."),
         ("Spark Stage Granularity", "Spark DAGs have stage dependencies (shuffle boundaries). Deferring an upstream stage blocks all downstream stages. Stage-level deferral must respect precedence — finer than workflow-level [1][4], coarser than task-level."),
         ("Measurement Validity", "Software energy models underestimate package energy by 16–24% even with external monitoring [2]. RAPL counters are the gold standard but unavailable in multi-tenant clouds. Bare-metal validation is essential for credible CO₂ claims.")
@@ -559,7 +559,8 @@ def create_document():
 if __name__ == "__main__":
     print("Creating BD-01 with BD-36 exact formatting...")
     doc = create_document()
-    output_path = "/home/naveen/Downloads/BD-01 Carbon- and Deadline-Aware Task Scheduling for Apache Spark_Formatted.docx"
+    from pathlib import Path
+    output_path = str(Path(__file__).resolve().parent.parent / "docs" / "BD-01 Carbon- and Deadline-Aware Task Scheduling for Apache Spark_Formatted.docx")
     doc.save(output_path)
     print(f"✅ Saved to {output_path}")
 

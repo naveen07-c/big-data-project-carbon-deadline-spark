@@ -12,14 +12,10 @@ Rules:
 import re
 import sys
 
+from sources import SOURCES
+
 # Map citation number -> primary source URL
-URLS = {
-    1: "https://arxiv.org/abs/2605.27652",
-    2: "https://arxiv.org/abs/2608.09359",
-    3: "https://arxiv.org/abs/2605.08601",
-    4: "https://arxiv.org/abs/2512.07799",
-    5: "https://arxiv.org/abs/2607.11415",
-}
+URLS = {i + 1: f"https://arxiv.org/abs/{s[0]}" for i, s in enumerate(SOURCES)}
 
 # Match one or more adjacent citation markers [N][M]... not already linked
 CITATION_RE = re.compile(r"(\[(\d+)\](?!\())+")
@@ -41,8 +37,8 @@ def replace_citations(text):
 
 
 def main():
-    input_path = sys.argv[1] if len(sys.argv) > 1 else "literature_review.md"
-    output_path = sys.argv[2] if len(sys.argv) > 2 else "literature_review_linked.md"
+    input_path = sys.argv[1] if len(sys.argv) > 1 else "docs/literature_review.md"
+    output_path = sys.argv[2] if len(sys.argv) > 2 else "docs/literature_review_linked.md"
 
     with open(input_path, "r", encoding="utf-8") as f:
         text = f.read()
