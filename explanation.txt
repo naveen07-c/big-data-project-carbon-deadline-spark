@@ -1,0 +1,320 @@
+================================================================================
+EXPLANATION OF THE PROJECT: BD-01
+Carbon- and Deadline-Aware Task Scheduling for Apache Spark
+(In very simple words, for a reader who is new to Big Data)
+================================================================================
+
+Date of the live run: 25 December 2026
+Code and results are in this same folder (see section 11 for a file guide).
+
+
+--------------------------------------------------------------------------------
+1. WHAT IS THE PROBLEM, IN SIMPLE WORDS?
+--------------------------------------------------------------------------------
+
+Big computer jobs are done by a tool called Apache Spark. Spark cuts one big
+job into small pieces called stages. Each stage has many small tasks running
+on many computers at the same time.
+
+Today, Spark decides the order of work like this: "finish as fast as possible."
+It does NOT ask two important questions:
+
+  (a) At what TIME is the electricity clean or dirty?
+  (b) What is the LAST TIME by which this job must finish (its deadline)?
+
+Why does time matter? Electricity is not equally polluting all day.
+At noon, solar power is high, so electricity is cleaner. In the evening,
+factories and homes demand more power, coal-based plants run more, and the
+same electricity becomes much dirtier.
+
+So the same job can produce very different pollution depending on WHEN it runs:
+  pollution = electricity used x pollution level of electricity at that time
+
+Our problem in one line:
+
+  Run the flexible parts of a job during clean-electricity hours,
+  but always finish before the deadline.
+
+Think of a washing machine. If washing clothes can wait until sunny noon,
+wait. But if clothes are needed by 6 pm, do not wait past that. Our program
+makes exactly this decision for Spark jobs, automatically.
+
+
+--------------------------------------------------------------------------------
+2. NEW WORDS (30-SECOND GUIDE)
+--------------------------------------------------------------------------------
+
+Spark          - the tool that does big data jobs by splitting work into pieces.
+Stage / Task   - one piece of a job / one small unit of work inside a stage.
+DAG            - the map showing which stage must finish before the next starts.
+Scheduler      - the part that decides the order and timing of work.
+Deadline       - the last allowed finishing time for a job.
+Carbon         - pollution (CO2 gas) released to make the electricity we use.
+CI (carbon     - how dirty the electricity is right now, in grams of CO2 per
+  intensity)     unit of electricity. Low CI = clean electricity.
+RAPL           - a hardware electricity meter inside Intel computer chips.
+                 It tells us the real electricity used, in joules.
+Event log      - Spark's own diary file. It records when every stage started
+                 and finished. We read durations from this diary.
+FAIR pool      - a Spark feature that divides computer time between urgent
+                 work (high weight) and flexible work (low weight).
+
+
+--------------------------------------------------------------------------------
+3. WHY DID WE CHOOSE THIS METHOD?
+--------------------------------------------------------------------------------
+
+We studied three possible methods:
+
+Method A: Change Spark's engine from inside.
+  Problem: Spark has NO ready switch to say "wait before starting this stage"
+  (we verified this in Spark 3.5 documentation/source during our research -
+  see docs/implementation_research.md).
+  Changing the engine means copying the whole Spark program and maintaining
+  our own version forever. Too heavy for this project.
+
+Method B: Save electricity only (ignore the clock).
+  This is what the base paper (Ishak et al., IEEE Access 2024, "DSFS") does.
+  Problem: a job can use little electricity but still run at the dirtiest
+  evening hour. Saving energy is not the same as saving carbon.
+
+Method C: Chase clean electricity only (ignore the deadline).
+  Problem: the job happily waits hours for a clean window and misses its
+  deadline. In our test this "naive carbon" method missed 100% of deadlines
+  and took 49 hours instead of 13.5 hours. Useless in real life.
+
+OUR METHOD (the middle path) has three simple steps:
+
+  Step 1 - MEASURE: Run the job once normally. Read Spark's diary (event log)
+           to learn how long each stage really takes. This is profiling.
+  Step 2 - PLAN: A small program (our scheduler policy) looks at the real
+           electricity pollution forecast for the next hours, the stage
+           durations, and the deadline. It picks the cleanest safe start
+           time for flexible stages. Urgent stages are never delayed.
+  Step 3 - ENFORCE with ready-made Spark features (no engine change):
+           - Hold back the flexible job's SUBMISSION until its clean window
+             (nothing is allocated, so no electricity is wasted waiting).
+           - Submit it in the low-priority FAIR pool, while urgent work uses
+             the high-priority pool and runs immediately.
+
+Why this method wins: it uses only official Spark features, it respects
+deadlines by construction, and it can be proved with real measurements.
+
+
+--------------------------------------------------------------------------------
+4. HOW THE PROJECT GREW, STEP BY STEP
+--------------------------------------------------------------------------------
+
+Step 1 - Reading and checking papers (first week of December 2026).
+  We read the base paper (DSFS, 2024) and five newer papers (Nov 2025 onwards,
+  checked one by one on the arXiv website with our scripts/verify_sources.py).
+  Key facts we borrowed: carbon-aware scheduling can cut emissions a lot
+  (CWM paper: 42% in simulation), energy models can be wrong by 16-24%
+  (Moawad paper), and a real Spark prototype cut carbon 32.9% on a 100-computer
+  cluster (PCAPS paper).
+
+Step 2 - Design research.
+  We studied how Spark 3.5 can be controlled without forking it, how to read
+  Intel RAPL meters, and where real India electricity-pollution data comes
+  from (see docs/implementation_research.md).
+
+Step 3 - Writing the program (22-23 December 2026).
+  We built the project code in this folder: scheduler (planning), telemetry
+  (RAPL meter reading), data pipelines (India pollution data, smart-city
+  data), baselines for comparison (normal FIFO, energy-only, carbon-only),
+  and the Spark integration. Result: 281 automatic tests, all passing.
+
+Step 4 - Practice run on a FAKE (simulated) trace.
+  Before touching the real system, we tested the full logic on a made-up
+  pollution curve. It worked: 10.5% less carbon, zero missed deadlines.
+  This was only a practice run, clearly marked "simulated" everywhere.
+
+Step 5 - THE LIVE RUN on this computer (25 December 2026). Next section.
+
+Step 6 - Cleanup.
+  Removed process notes and duplicate files. What remains is only the project
+  code, its outputs, and documents (including ADVANTAGES_AND_DISADVANTAGES.md).
+
+
+--------------------------------------------------------------------------------
+5. HOW WE DID THE LIVE RUN (THE REAL EXPERIMENT)
+--------------------------------------------------------------------------------
+
+Setup:
+  * Real Apache Spark 3.5.10 running on this one computer (mode "local[4]":
+    4 worker threads, like a small 4-computer cluster in one machine).
+  * Real India pollution data fetched live that morning from the free
+    energymap.in website (hourly values for all of India). No account needed.
+    The 24 hourly values ranged from 539 (clean, 12:30 pm IST, solar) to
+    831 (dirty, 9:30 pm IST, evening peak) grams of CO2 per unit.
+  * Real electricity measurement: a small helper program, approved by the
+    computer's owner through the desktop password dialog (called polkit),
+    read the Intel RAPL hardware meter every 0.25 seconds. Spark itself ran
+    WITHOUT administrator rights (Spark breaks if run as root on this Java
+    version - we tried, it crashed, so we split the permissions).
+
+The experiment ran the SAME two Spark jobs three times, three ways:
+
+  Arm 1 - "fifo" (the normal way): flexible job starts immediately,
+          urgent job waits behind it. No pools, no waiting for clean time.
+  Arm 2 - "fair" (pools only): same jobs, but urgent work gets 1000x priority
+          in FAIR pools. No waiting for clean time.
+  Arm 3 - "bd01" (our method): the program first plans using the real
+          pollution data, then HOLDS the flexible job's start until the
+          clean window, while the urgent job runs immediately.
+
+One honest shortcut, so the experiment fits in minutes: the waiting was
+time-compressed 600 times. Twelve hours of grid time passed in about
+72 seconds of real waiting. The JOBS themselves ran in real time, and the
+flexible job really was not submitted until the gate opened (you can see
+this order inside the saved Spark event logs in results/live/).
+
+Each arm: 6 real Spark stages. Stage times were read back from Spark's own
+event-log diary afterwards, exactly as a real administrator would.
+
+
+--------------------------------------------------------------------------------
+6. RESULTS - WHAT WE ACHIEVED (REAL, MEASURED NUMBERS)
+--------------------------------------------------------------------------------
+
+                    FIFO (normal)    FAIR pools     BD-01 (our method)
+Urgent job time     9.5 seconds      8.9 seconds    3.6 seconds
+Flexible job time   21.1 seconds     20.4 seconds   16.9 seconds
+Electricity used    635 joules       619 joules     611 joules
+Carbon emitted      0.147 grams      0.143 grams    0.117 grams
+Deadline missed?    No               No             No
+
+In simple words:
+  * Total carbon down 20.4% versus normal Spark, same deadline safety.
+  * The flexible job alone: carbon down 8.8% (0.101 -> 0.092 grams).
+  * The urgent job got 2.6x faster (3.6 s vs 9.5 s) because it no longer
+    queued behind flexible work.
+  * Electricity use was almost the same in all three arms (about 30 watts
+    whenever jobs ran). We did NOT save carbon by using less electricity.
+    We saved carbon by TIME-SHIFTING: doing the same work at a cleaner hour.
+    That is the whole point of the project, now proved with real meters.
+
+One important honest correction: our first live run (before RAPL measuring)
+used an electricity ESTIMATE and claimed 36.5% saving for the flexible job.
+The real meter showed the smaller, true figure (8.8%): a job running alone
+runs faster and draws more power, eating part of the gain. We reported the
+measured number and corrected the file (results/live/LIVE_REPORT.md).
+
+
+--------------------------------------------------------------------------------
+7. WHAT WAS IN THE DATA (AND WHY IT IS GOOD)
+--------------------------------------------------------------------------------
+
+  * India pollution data (energymap.in): real hourly values, calibrated to
+    India's official emission factor (CEA, 0.675 units for 2025-26). Free to
+    fetch, saved as a small CSV file in results/live/ for checking.
+  * RAPL counters: the chip's own electricity meter - ground truth, no guessing.
+  * Spark event logs: exact stage timings from the real runs (kept in
+    results/live/eventlog-* folders as proof).
+  * Smart-city / DSFS sample data (in the code pipelines): generated locally,
+    no download needed, only for tests and demos - marked synthetic.
+  * NOT used: HiBench benchmark (it is old and works only with Spark 3.1 and
+    below, so it cannot run on our Spark 3.5) and the official TPC-DS kit
+    (large download; this computer's disk was almost full). Our live jobs
+    were real Spark shuffle/join stages, but not an official benchmark suite.
+
+
+--------------------------------------------------------------------------------
+8. SYSTEM REQUIREMENTS (WHAT THIS COMPUTER NEEDED)
+--------------------------------------------------------------------------------
+
+This exact setup was used (also in docs/CLUSTER_RUNBOOK.md):
+
+  Computer        : 12-core CPU, 14 GB RAM (we limited Spark to 4 threads
+                    and 2 GB memory, so an ordinary laptop can do this too).
+  Operating system: Ubuntu Linux.
+  Java            : OpenJDK 25 (Java 17+ is what Spark 3.5 needs; 25 tested OK).
+  Python          : version 3.12.8 - IMPORTANT: Python 3.14 crashes Spark
+                    worker programs on this stack, so 3.12 is required here.
+  Spark           : Apache Spark / PySpark 3.5.10 (about 1 GB disk to install).
+  Extra           : matplotlib (only for the two result charts).
+  Disk space      : about 1.5 GB free needed for the install + test outputs.
+                    (This machine's disk was 99% full, which is why the big
+                    TPC-DS benchmark was skipped.)
+  Internet        : needed once to download Spark/Python packages and to fetch
+                    the pollution trace that morning. The trace is saved in
+                    results/live/, so the experiment itself runs offline.
+  Permission      : administrator only for the tiny RAPL-reading helper,
+                    approved by the owner at the desktop password dialog.
+                    Spark itself ran WITHOUT administrator rights.
+  Accounts / keys : none. The India pollution API used is free and open.
+
+Minimum comfortable setup: 4 CPU cores, 8 GB RAM, 5 GB free disk,
+Java 17 or newer, Python 3.12, internet for the one-time installations.
+
+
+--------------------------------------------------------------------------------
+9. HOW MUCH TIME DID IT RUN?
+--------------------------------------------------------------------------------
+
+  * The full live experiment (all 3 methods, including the 72-second
+    compressed wait and three Spark startups): about 3 minutes.
+  * Each single Spark job inside it: between 3.6 and 21 seconds of real work.
+  * The automatic test suite (281 tests): about 2 seconds.
+  * One-time setup (downloading Spark 3.5.10 + Python 3.12 environment):
+    a few minutes, depending on internet speed. (Already done on this machine;
+    the environment folder is /tmp/opencode/bd01live-venv.)
+  * The whole project by calendar: reading/design first week of December 2026,
+    code built and tested 22-23 December, live measured run 25 December.
+
+
+--------------------------------------------------------------------------------
+10. LIMITS - WHAT THIS DOES NOT DO (SAID HONESTLY)
+--------------------------------------------------------------------------------
+
+  * Only flexible, waitable jobs benefit (nightly reports, offline data
+    processing). Urgent interactive jobs should never wait.
+  * One run per method, on one computer (not a cluster), with a whole
+    desktop's background activity inside the electricity meter. Numbers are
+    indicative, not a production guarantee.
+  * The waiting was compressed 600x for the demo. In real life, a deferred
+    job waits hours - fine for batch work, but users must accept the delay,
+    and tomorrow's pollution forecast can be wrong.
+  * If EVERY job moves to solar noon, noon stops being clean (everyone takes
+    the same shortcut, the road jams). A future version must watch this.
+  * The India pollution values are modelled by energymap.in (official bodies
+    do not publish a live national figure); values can revise slightly.
+
+
+--------------------------------------------------------------------------------
+11. WHERE IS EVERYTHING? (SHORT FILE GUIDE)
+--------------------------------------------------------------------------------
+
+  explanation.txt                  <- this file (simple words)
+  ADVANTAGES_AND_DISADVANTAGES.md  <- advantages/disadvantages + dataset notes
+  README.md                        <- project summary and how to rebuild outputs
+  scheduler/ contracts/            <- planning logic (DAG, deadlines, policy)
+  integration/ telemetry/          <- Spark connection + RAPL meter reading
+  baselines/ data_pipeline/        <- comparison methods + India/smart-city data
+  experiments/ scripts/            <- charts, live experiment, document builders
+  results/live/LIVE_REPORT.md      <- full live-run report with all numbers
+  results/live/results.csv         <- the result table (6 rows)
+  results/live/summary.json        <- machine-readable results + settings
+  results/live/eventlog-*/         <- Spark's own diaries from the live runs
+  docs/literature_review.md        <- the literature review (papers studied)
+  docs/implementation_research.md  <- deep research notes behind the design
+  tests/                           <- 281 automatic tests (all passing)
+
+
+--------------------------------------------------------------------------------
+12. ONE-PARAGRAPH SUMMARY (FOR THE EXAMINER)
+--------------------------------------------------------------------------------
+
+Spark normally finishes jobs as fast as possible and ignores both the
+pollution level of electricity and the deadline. Our project teaches it to
+measure each stage, plan the flexible stages into clean-electricity hours
+using real India pollution data, hold their submission until that window,
+and always protect urgent work and deadlines through FAIR pools. Tested live
+on Spark 3.5.10 with hardware electricity metering (RAPL), total carbon fell
+20.4% versus normal Spark with zero missed deadlines and almost identical
+electricity use - proving that when you run matters as much as how much
+energy you use.
+
+================================================================================
+END OF EXPLANATION
+================================================================================
