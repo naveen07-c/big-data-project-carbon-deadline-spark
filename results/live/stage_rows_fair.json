@@ -1,0 +1,68 @@
+[
+  {
+    "timestamp_epoch": 1798172408.023,
+    "job_id": "fair",
+    "stage_id": "0",
+    "attempt": 0,
+    "duration_s": 6.539999961853027,
+    "energy_j": 183.11999893188477,
+    "cpu_time_s": 0.0,
+    "num_tasks": 4,
+    "source": "live-eventlog durations; energy modelled 28W"
+  },
+  {
+    "timestamp_epoch": 1798172411.212,
+    "job_id": "fair",
+    "stage_id": "1",
+    "attempt": 0,
+    "duration_s": 3.186999797821045,
+    "energy_j": 89.23599433898926,
+    "cpu_time_s": 0.0,
+    "num_tasks": 4,
+    "source": "live-eventlog durations; energy modelled 28W"
+  },
+  {
+    "timestamp_epoch": 1798172411.108,
+    "job_id": "fair",
+    "stage_id": "2",
+    "attempt": 0,
+    "duration_s": 8.625999927520752,
+    "energy_j": 241.52799797058105,
+    "cpu_time_s": 0.0,
+    "num_tasks": 4,
+    "source": "live-eventlog durations; energy modelled 28W"
+  },
+  {
+    "timestamp_epoch": 1798172411.272,
+    "job_id": "fair",
+    "stage_id": "3",
+    "attempt": 0,
+    "duration_s": 0.16200017929077148,
+    "energy_j": 4.536005020141602,
+    "cpu_time_s": 0.0,
+    "num_tasks": 4,
+    "source": "live-eventlog durations; energy modelled 28W"
+  },
+  {
+    "timestamp_epoch": 1798172417.701,
+    "job_id": "fair",
+    "stage_id": "5",
+    "attempt": 0,
+    "duration_s": 6.44599986076355,
+    "energy_j": 180.4879961013794,
+    "cpu_time_s": 0.0,
+    "num_tasks": 8,
+    "source": "live-eventlog durations; energy modelled 28W"
+  },
+  {
+    "timestamp_epoch": 1798172421.822,
+    "job_id": "fair",
+    "stage_id": "6",
+    "attempt": 0,
+    "duration_s": 4.120000123977661,
+    "energy_j": 115.36000347137451,
+    "cpu_time_s": 0.0,
+    "num_tasks": 4,
+    "source": "live-eventlog durations; energy modelled 28W"
+  }
+]

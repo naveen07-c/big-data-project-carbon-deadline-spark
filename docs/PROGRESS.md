@@ -96,6 +96,25 @@ Post-integration follow-through (user-directed "do it" + push authorization):
   class (~25-30 W package under light compute); calibrate
   SparkStageListenerHook power_w per machine per runbook §1.
 
+## Phase: Live Spark + FAIR + Real Trace — 2026-12-25
+
+- `scripts/live_experiment.py` + `results/live/` (committed: LIVE_REPORT.md,
+  results.csv, summary.json, stage_rows_*.json, per-arm event logs, plots, real
+  trace CSV/JSON): real Spark 3.5.10 `local[4]` on this host, 3 arms
+  (fifo/fair/bd01-gated), 6 real stages/arm. Policy phase: `plan_deferrals` on
+  FIFO-profiled walls (×600 warp) → flex `defer_until 2026-12-25T04:00Z`
+  (expected CI 658.63); flex submission physically gated (~72 s real), critical
+  ran at once in pool `critical` (event-log pool order verified).
+- Results: flex CO₂ 0.086 g vs FIFO 0.136 g (**−36.5%** = −20.7% CI effect
+  658.63/830.87 × −19.9% wall/contention effect), total 0.110 vs 0.198 g,
+  critical wall 3.68 s vs 9.55 s FIFO, 0 warped deadline misses. FAIR-only:
+  −4.5% total, −7.6% critical latency (stage barriers limit FIFO harm here).
+- Trace: LIVE energymap.in `/v1/carbon/grid/intensity` (24 hourly all-India
+  points, modelled metered_npp, CEA v22; peak 830.87, trough 539.12 gCO₂/kWh).
+- Energy: modelled 28 W host-calibrated (RAPL sysfs root-only here; arm RAPL
+  status recorded `PermissionError`) — sudo rerun command in LIVE_REPORT.md.
+  TPC-DS/HiBench not run (HiBench archived/Spark≤3.1; disk constraints).
+
 <!-- INTEGRATION-ROWS -->
 | 2026-12-22 17:48 | A-01-scheduler-core | lane_a | qwen/qwen4-35b-a3b | pass | Implemented the frozen Lane A scheduler-core contract: scheduler/dag.py (parse_dag with duplicate/unknown-edge |
 | 2026-12-22 17:48 | A-02-listener-profiler | lane_a | qwen/qwen4-35b-a3b | pass | Implemented scheduler.profiler.StageProfiler (record/estimate last-value-wins with StageSpec prior fallback an |
