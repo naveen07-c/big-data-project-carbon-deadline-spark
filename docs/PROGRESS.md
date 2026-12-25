@@ -105,14 +105,20 @@ Post-integration follow-through (user-directed "do it" + push authorization):
   FIFO-profiled walls (×600 warp) → flex `defer_until 2026-12-25T04:00Z`
   (expected CI 658.63); flex submission physically gated (~72 s real), critical
   ran at once in pool `critical` (event-log pool order verified).
-- Results: flex CO₂ 0.086 g vs FIFO 0.136 g (**−36.5%** = −20.7% CI effect
-  658.63/830.87 × −19.9% wall/contention effect), total 0.110 vs 0.198 g,
-  critical wall 3.68 s vs 9.55 s FIFO, 0 warped deadline misses. FAIR-only:
-  −4.5% total, −7.6% critical latency (stage barriers limit FIFO harm here).
+- Results (RAPL-measured, final run): flex CO₂ 0.092 g vs FIFO 0.101 g (**−8.8%**;
+  CI effect −20.7%, partly offset by higher socket draw when flex runs alone),
+  total 0.117 vs 0.147 g (−20.4%), critical wall 3.59 s vs 9.5 s FIFO, 0 warped
+  deadline misses. Measured union-window socket energy: 635/619/611 J at ~30 W
+  in all arms. FAIR-only: −2.7% total, −6.8% critical latency (stage barriers
+  limit FIFO harm here). (An earlier modelled-28W-only run claimed −36.5% flex;
+  RAPL measurement corrected it — see LIVE_REPORT.md.)
 - Trace: LIVE energymap.in `/v1/carbon/grid/intensity` (24 hourly all-India
   points, modelled metered_npp, CEA v22; peak 830.87, trough 539.12 gCO₂/kWh).
-- Energy: modelled 28 W host-calibrated (RAPL sysfs root-only here; arm RAPL
-  status recorded `PermissionError`) — sudo rerun command in LIVE_REPORT.md.
+- Energy: **RAPL-measured** via split privilege — user approved desktop polkit
+  (`pkexec`) GUI prompt to run only `scripts/rapl_logger.py` as root (Spark-as-root
+  breaks on Hadoop UGI/Java25); experiment ran unprivileged with `BD01_RAPL_LOG`
+  integration over union job windows, per-job apportionment by wall×28 W model.
+  Desktop-background socket noise + n=1/arm caveats in LIVE_REPORT.md.
   TPC-DS/HiBench not run (HiBench archived/Spark≤3.1; disk constraints).
 
 <!-- INTEGRATION-ROWS -->

@@ -19,7 +19,7 @@
     "defer_until": "2026-12-25T04:00:00Z",
     "gate_target_used": "2026-12-25T04:00:00Z",
     "expected_ci": 658.63,
-    "reason": "deferred to lowest-CI window (CI=658.63 gCO2/kWh at t+43200s within 59359s slack)"
+    "reason": "deferred to lowest-CI window (CI=658.63 gCO2/kWh at t+43200s within 59339s slack)"
   },
   "arms": {
     "fifo": {
@@ -28,37 +28,42 @@
           "arm": "fifo",
           "job": "flex",
           "ok": true,
-          "wall_s": 21.07,
+          "wall_s": 21.1,
           "warped_start": "2026-12-24T16:00:00Z",
           "ci_gco2_kwh": 830.87,
-          "energy_j_modelled": 589.9,
-          "energy_source": "modelled-28W-host-calibrated (RAPL root-only)",
-          "gco2": 0.136,
+          "energy_j": 438.1,
+          "energy_j_modelled28w": 590.9,
+          "energy_source": "RAPL package arm-total apportioned by wallx28W model",
+          "gco2": 0.101,
           "deadline_miss_warped": false
         },
         "critical": {
           "arm": "fifo",
           "job": "critical",
           "ok": true,
-          "wall_s": 9.55,
+          "wall_s": 9.5,
           "warped_start": "2026-12-24T16:10:00Z",
           "ci_gco2_kwh": 830.3,
-          "energy_j_modelled": 267.4,
-          "energy_source": "modelled-28W-host-calibrated (RAPL root-only)",
-          "gco2": 0.062,
+          "energy_j": 197.2,
+          "energy_j_modelled28w": 265.9,
+          "energy_source": "RAPL package arm-total apportioned by wallx28W model",
+          "gco2": 0.045,
           "deadline_miss_warped": false
         }
       },
       "fair": false,
       "stages": 6,
-      "stage_s_sum": 30.26800036430359,
+      "stage_s_sum": 30.23099994659424,
       "pools_seen_in_eventlog": [],
       "rapl_package": {
-        "status": "unavailable (PermissionError)",
-        "arm_total_j": null
+        "status": "rapl-log (privileged sampler)",
+        "arm_total_j": 635.3,
+        "union_s": 21.1,
+        "samples": 140
       },
-      "total_energy_j_modelled": 857.3,
-      "total_gco2": 0.198,
+      "rapl_scale_vs_modelled28w": 0.742,
+      "total_energy_j": 635.3,
+      "total_gco2": 0.147,
       "gate_released_warped": "2026-12-24T16:00:00Z"
     },
     "fair": {
@@ -67,30 +72,32 @@
           "arm": "fair",
           "job": "flex",
           "ok": true,
-          "wall_s": 20.37,
+          "wall_s": 20.38,
           "warped_start": "2026-12-24T16:00:00Z",
           "ci_gco2_kwh": 830.87,
-          "energy_j_modelled": 570.4,
-          "energy_source": "modelled-28W-host-calibrated (RAPL root-only)",
-          "gco2": 0.132,
+          "energy_j": 431.5,
+          "energy_j_modelled28w": 570.8,
+          "energy_source": "RAPL package arm-total apportioned by wallx28W model",
+          "gco2": 0.1,
           "deadline_miss_warped": false
         },
         "critical": {
           "arm": "fair",
           "job": "critical",
           "ok": true,
-          "wall_s": 8.82,
+          "wall_s": 8.86,
           "warped_start": "2026-12-24T16:10:01Z",
           "ci_gco2_kwh": 830.3,
-          "energy_j_modelled": 247.0,
-          "energy_source": "modelled-28W-host-calibrated (RAPL root-only)",
-          "gco2": 0.057,
+          "energy_j": 187.5,
+          "energy_j_modelled28w": 248.0,
+          "energy_source": "RAPL package arm-total apportioned by wallx28W model",
+          "gco2": 0.043,
           "deadline_miss_warped": false
         }
       },
       "fair": true,
       "stages": 6,
-      "stage_s_sum": 29.080999851226807,
+      "stage_s_sum": 29.128000497817993,
       "pools_seen_in_eventlog": [
         "carbon_flex",
         "carbon_flex",
@@ -103,11 +110,14 @@
         "carbon_flex"
       ],
       "rapl_package": {
-        "status": "unavailable (PermissionError)",
-        "arm_total_j": null
+        "status": "rapl-log (privileged sampler)",
+        "arm_total_j": 619.0,
+        "union_s": 20.38,
+        "samples": 226
       },
-      "total_energy_j_modelled": 817.4,
-      "total_gco2": 0.189,
+      "rapl_scale_vs_modelled28w": 0.756,
+      "total_energy_j": 619.0,
+      "total_gco2": 0.143,
       "gate_released_warped": "2026-12-24T16:00:00Z"
     },
     "bd01": {
@@ -116,30 +126,32 @@
           "arm": "bd01",
           "job": "flex",
           "ok": true,
-          "wall_s": 16.88,
-          "warped_start": "2026-12-25T04:00:22Z",
+          "wall_s": 16.91,
+          "warped_start": "2026-12-25T04:00:26Z",
           "ci_gco2_kwh": 658.63,
-          "energy_j_modelled": 472.7,
-          "energy_source": "modelled-28W-host-calibrated (RAPL root-only)",
-          "gco2": 0.086,
+          "energy_j": 504.1,
+          "energy_j_modelled28w": 473.5,
+          "energy_source": "RAPL package arm-total apportioned by wallx28W model",
+          "gco2": 0.092,
           "deadline_miss_warped": false
         },
         "critical": {
           "arm": "bd01",
           "job": "critical",
           "ok": true,
-          "wall_s": 3.68,
+          "wall_s": 3.59,
           "warped_start": "2026-12-24T16:10:02Z",
           "ci_gco2_kwh": 830.29,
-          "energy_j_modelled": 103.1,
-          "energy_source": "modelled-28W-host-calibrated (RAPL root-only)",
-          "gco2": 0.024,
+          "energy_j": 107.1,
+          "energy_j_modelled28w": 100.7,
+          "energy_source": "RAPL package arm-total apportioned by wallx28W model",
+          "gco2": 0.025,
           "deadline_miss_warped": false
         }
       },
       "fair": true,
       "stages": 6,
-      "stage_s_sum": 20.4760000705719,
+      "stage_s_sum": 20.409000396728516,
       "pools_seen_in_eventlog": [
         "critical",
         "critical",
@@ -152,15 +164,18 @@
         "carbon_flex"
       ],
       "rapl_package": {
-        "status": "unavailable (PermissionError)",
-        "arm_total_j": null
+        "status": "rapl-log (privileged sampler)",
+        "arm_total_j": 611.2,
+        "union_s": 20.51,
+        "samples": 585
       },
-      "total_energy_j_modelled": 575.8,
-      "total_gco2": 0.11,
-      "gate_released_warped": "2026-12-25T04:00:22Z"
+      "rapl_scale_vs_modelled28w": 1.064,
+      "total_energy_j": 611.2,
+      "total_gco2": 0.117,
+      "gate_released_warped": "2026-12-25T04:00:26Z"
     }
   },
-  "flex_gco2_saving_bd01_vs_fifo_pct": 36.48,
+  "flex_gco2_saving_bd01_vs_fifo_pct": 8.8,
   "env": {
     "python": "3.12.8",
     "pyspark": "3.5.10",

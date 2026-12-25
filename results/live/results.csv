@@ -1,7 +1,7 @@
-arm,job,ok,wall_s,warped_start,ci_gco2_kwh,energy_j_modelled,energy_source,gco2,deadline_miss_warped
-fifo,flex,True,21.07,2026-12-24T16:00:00Z,830.87,589.9,modelled-28W-host-calibrated (RAPL root-only),0.136,False
-fifo,critical,True,9.55,2026-12-24T16:10:00Z,830.3,267.4,modelled-28W-host-calibrated (RAPL root-only),0.062,False
-fair,flex,True,20.37,2026-12-24T16:00:00Z,830.87,570.4,modelled-28W-host-calibrated (RAPL root-only),0.132,False
-fair,critical,True,8.82,2026-12-24T16:10:01Z,830.3,247.0,modelled-28W-host-calibrated (RAPL root-only),0.057,False
-bd01,flex,True,16.88,2026-12-25T04:00:22Z,658.63,472.7,modelled-28W-host-calibrated (RAPL root-only),0.086,False
-bd01,critical,True,3.68,2026-12-24T16:10:02Z,830.29,103.1,modelled-28W-host-calibrated (RAPL root-only),0.024,False
+arm,job,ok,wall_s,warped_start,ci_gco2_kwh,energy_j,energy_j_modelled28w,energy_source,gco2,deadline_miss_warped
+fifo,flex,True,21.1,2026-12-24T16:00:00Z,830.87,438.1,590.9,RAPL package arm-total apportioned by wallx28W model,0.101,False
+fifo,critical,True,9.5,2026-12-24T16:10:00Z,830.3,197.2,265.9,RAPL package arm-total apportioned by wallx28W model,0.045,False
+fair,flex,True,20.38,2026-12-24T16:00:00Z,830.87,431.5,570.8,RAPL package arm-total apportioned by wallx28W model,0.1,False
+fair,critical,True,8.86,2026-12-24T16:10:01Z,830.3,187.5,248.0,RAPL package arm-total apportioned by wallx28W model,0.043,False
+bd01,flex,True,16.91,2026-12-25T04:00:26Z,658.63,504.1,473.5,RAPL package arm-total apportioned by wallx28W model,0.092,False
+bd01,critical,True,3.59,2026-12-24T16:10:02Z,830.29,107.1,100.7,RAPL package arm-total apportioned by wallx28W model,0.025,False

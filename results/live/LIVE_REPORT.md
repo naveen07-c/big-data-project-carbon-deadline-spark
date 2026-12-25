@@ -14,13 +14,13 @@ exist) and a short **critical** job (submitted 1 s later, `critical` pool).
 Jobs run concurrently from threads; per-job pool assignment is verified from the
 raw event logs (`spark.scheduler.pool` in JobStart properties):
 
-| Arm | Scheduler | Flex gate | Critical wall | Flex wall | Total CO₂ (modelled) |
+| Arm | Scheduler | Flex gate | Critical wall | Flex wall | Total CO₂ (RAPL-apportioned) |
 |---|---|---|---|---|---|
-| fifo | FIFO (default) | none | 9.55 s | 21.07 s | **0.198 g** |
-| fair | FAIR pools (critical w=1000, flex w=1) | none | 8.82 s | 20.37 s | **0.189 g** |
-| bd01 | FAIR pools + policy gate | flex held to 04:00Z | **3.68 s** | 16.88 s | **0.110 g** |
+| fifo | FIFO (default) | none | 9.5 s | 21.1 s | **0.147 g** |
+| fair | FAIR pools (critical w=1000, flex w=1) | none | 8.86 s | 20.38 s | **0.143 g** |
+| bd01 | FAIR pools + policy gate | flex held to 04:00Z | **3.59 s** | 16.91 s | **0.117 g** |
 
-Stage evidence: 6 real Spark stages/arm; stage-duration sums 30.3 / 29.1 / 20.5 s
+Stage evidence: 6 real Spark stages/arm; stage-duration sums 30.2 / 29.1 / 20.4 s
 (fifo/fair/bd01) parsed from the committed event logs via the existing
 `integration.spark_harness` parser + `scheduler.listener_hook`.
 
@@ -32,15 +32,23 @@ sets makespan, cf. the overnight-scan story in `scripts/demo_e2e.py`) returned
 reached that epoch (~72 s real); the critical job ran immediately in the critical
 pool (event log order: `critical ×3`, then `carbon_flex ×6`).
 
-**Result:** flex-job CO₂ **0.086 g vs 0.136 g FIFO (−36.5%)**, deadline miss = false
-(warped finish before the +20 h trace-time deadline). Decomposition of the flex
-saving: CI effect 658.63/830.87 = **−20.7%** (pure counterfactual at FIFO wall:
-0.108 g) × wall effect 16.88/21.07 s = −19.9% (flex runs uncontended after the
-gate; in FIFO/FAIR it shares cores with critical). FAIR pools alone: −4.5% total
-CO₂ and −7.6% critical latency vs FIFO — small here because shuffle barriers
-between stages let later-job tasks run in gaps even under FIFO. The gate, not pool
-weights, is the main mechanism — consistent with `report/`'s finding that Spark
-has no public stage-deferral API.
+**Result (RAPL-measured):** flex-job CO₂ **0.092 g vs 0.101 g FIFO (−8.8%)**,
+total CO₂ **0.117 g vs 0.147 g (−20.4%)**, deadline miss = false (warped finish
+before the +20 h trace-time deadline). Measured socket energy over the union of
+job windows: fifo 635 J / fair 619 J / bd01 611 J at a consistent ~30 W package
+draw in all arms (matches the 2026-12-22 RAPL spin record on this host). So the
+BD-01 win is almost entirely *placement* (flex energy at CI 658.63 instead of
+830.87, −20.7% CI) plus critical-job isolation (3.59 s alone during the gate vs
+9.5 s queued/contended), **not** less total energy. Per-job splits apportion the
+measured arm total by the wall×28 W model (see caveats) — flex-alone windows draw
+the full ~30 W socket, so flex-attributed joules rise when uncontended, eating
+part of the CI gain (an earlier same-day run with purely modelled 28 W energy
+claimed −36.5% flex CO₂; measurement corrected that overstatement).
+
+FAIR pools alone: −2.7% total CO₂ and −6.8% critical latency vs FIFO — small here
+because shuffle barriers between stages let later-job tasks run in gaps even
+under FIFO. The gate, not pool weights, is the main mechanism — consistent with
+`report/`'s finding that Spark has no public stage-deferral API.
 
 ## Trace (real, fetched live)
 
@@ -52,22 +60,27 @@ factor set CEA v22, confidence 0.6; peak 830.87 (16:00Z = 21:30 IST), trough
 live/modelled: the last point revised between fetches (631.2 → 658.63) during
 this session.
 
-## Energy accounting — the honest caveat
+## Energy accounting — RAPL measured (split privilege)
 
-Per-job energy is **modelled at 28 W** (host package watts from the 2026-12-22
-live RAPL record in `docs/PROGRESS.md`, ~25–30 W under compute on this host class),
-*not* the contracts' 200 W default. True RAPL joules could not be read
-non-interactively: `energy_uj` is `0400 root:root` and this session has no
-passwordless sudo (`tools/rapl_live_validate.py` re-confirmed: same 4 domains
-discovered, read refused, exit 2). `summary.json` records
-`rapl_package.status = unavailable (PermissionError)` per arm. For true RAPL
-joules on this machine, run the same script under sudo:
+`energy_uj` sysfs is `0400 root:root`; Spark-as-root itself is broken on this
+Java/Hadoop combination (`UserGroupInformation: getSubject is not supported`),
+so privilege was split: the user approved a desktop polkit dialog (`pkexec`) to
+run only `scripts/rapl_logger.py` as root (samples package+core counters every
+0.25 s to a log), while Spark ran unprivileged. `live_experiment.py` with
+`BD01_RAPL_LOG` integrates the unwrapped package counter over the **union of job
+windows** per arm (fifo 635.3 J/21.1 s, fair 619.0 J/20.4 s, bd01 611.2 J/20.5 s;
+~30 W in all arms) and apportions that measured arm total to jobs by their
+wall×28 W modelled shares (`results.csv: energy_j` vs `energy_j_modelled28w`;
+`summary.json: rapl_scale_vs_modelled28w`, sample counts). Sampler coverage was
+verified before the run (587 samples over the experiment; first samples precede
+the first job window).
 
-```bash
-sudo /tmp/opencode/bd01live-venv/bin/python scripts/live_experiment.py
-# venv (already built here): uv venv --python 3.12 /tmp/opencode/bd01live-venv &&
-#   uv pip install pyspark==3.5.10 matplotlib   (with VIRTUAL_ENV set)
-```
+Caveats: (1) socket RAPL includes the whole desktop host — background load adds
+noise, n=1 run per arm; (2) per-job splits are apportionment, not per-job counter
+reads (concurrent jobs share the socket); (3) the 28 W figure is retained only as
+the apportionment key and for comparison with the earlier modelled-only run.
+To reproduce measured energy: start the sampler (approve the polkit prompt),
+then `BD01_RAPL_LOG=/tmp/opencode/rapl_samples.log /tmp/opencode/bd01live-venv/bin/python scripts/live_experiment.py`.
 
 ## Time warp (disclosed)
 

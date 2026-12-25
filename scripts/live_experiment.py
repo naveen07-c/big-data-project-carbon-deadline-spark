@@ -12,9 +12,11 @@ short "critical" job submitted 1s later, concurrently via threads):
 
 Measurements: per-job wall times (real), stage durations from the real Spark event
 log (integration.spark_harness parser + listener hook). Energy: RAPL package joules
-over each arm IF readable (sysfs energy_uj is root-only; run under sudo for true
-RAPL), else modelled at POWER_W_MODEL (host-calibrated ~28W package from the
-2026-12-22 live RAPL record in docs/PROGRESS.md), labelled per-row. CI accounting
+integrated over the union of job windows IF readable directly or via a privileged
+sampler log (BD01_RAPL_LOG=scripts/rapl_logger.py output; Spark-as-root is broken,
+so privilege is split), apportioned to jobs by the wallx28W model; else modelled at
+POWER_W_MODEL (host-calibrated ~28W package from the 2026-12-22 live RAPL record
+in docs/PROGRESS.md), labelled per-row. CI accounting
 uses the warped trace epoch of each job start. Run with the Spark venv python:
   /tmp/opencode/bd01live-venv/bin/python scripts/live_experiment.py
 """
@@ -97,6 +99,52 @@ def flex_job(sc):
     return joined.mapPartitions(_spin_factory(4.0)).count()
 
 
+def integrate_rapl_log(path, intervals_ns):
+    """Integrate the unwrapped RAPL package counter (uJ) over the union of
+    [start_ns, end_ns] intervals from a scripts/rapl_logger.py sample log.
+    Returns (joules, union_s, n_samples)."""
+    import bisect
+    max_range = 262142827142
+    try:
+        with open("/sys/class/powercap/intel-rapl:0/max_energy_range_uj") as fh:
+            max_range = int(fh.read().strip())
+    except Exception:
+        pass
+    samples, offset, prev = [], 0, None
+    with open(path) as fh:
+        for line in fh:
+            parts = line.split()
+            if len(parts) < 2:
+                continue
+            ns, uj = int(parts[0]), int(parts[1])
+            if prev is not None and uj < prev:
+                offset += max_range
+            prev = uj
+            samples.append((ns, uj + offset))
+    if len(samples) < 2:
+        return 0.0, 0.0, len(samples)
+    times = [s[0] for s in samples]
+
+    def uj_at(t):
+        i = bisect.bisect_left(times, t)
+        if i == 0:
+            return samples[0][1]
+        if i >= len(samples):
+            return samples[-1][1]
+        (t0, u0), (t1, u1) = samples[i - 1], samples[i]
+        return u1 if t1 == t0 else u0 + (u1 - u0) * (t - t0) / (t1 - t0)
+
+    merged = []
+    for a, b in sorted(intervals_ns):
+        if merged and a <= merged[-1][1]:
+            merged[-1][1] = max(merged[-1][1], b)
+        else:
+            merged.append([a, b])
+    total_uj = sum(uj_at(b) - uj_at(a) for a, b in merged)
+    union_s = sum(b - a for a, b in merged) / 1e9
+    return total_uj / 1e6, union_s, len(samples)
+
+
 def run_arm(name, fair, trace, gate_target=None):
     global T0_MONO
     os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
@@ -139,10 +187,12 @@ def run_arm(name, fair, trace, gate_target=None):
                 gate_wait(gate_target, results)
             t0 = time.monotonic()
             warped_start = warped_now()
+            start_ns = time.time_ns()
             try:
                 n = fn(sc)
                 results[key] = {"ok": True, "n": int(n), "wall_s": time.monotonic() - t0,
-                                "t0_mono": t0, "warped_start_epoch": warped_start}
+                                "t0_mono": t0, "warped_start_epoch": warped_start,
+                                "start_ns": start_ns, "end_ns": time.time_ns()}
             except Exception as e:
                 results[key] = {"ok": False, "error": repr(e)}
         return threading.Thread(target=_run, daemon=True)
@@ -161,6 +211,19 @@ def run_arm(name, fair, trace, gate_target=None):
         except Exception as e:
             rapl["status"] = f"delta failed ({type(e).__name__})"
     sc.stop()
+
+    rapl_log = os.environ.get("BD01_RAPL_LOG")
+    if rapl_log and rapl.get("arm_total_j") is None:
+        intervals = [(jr["start_ns"], jr["end_ns"]) for jr in results.values()
+                     if isinstance(jr, dict) and jr.get("ok") and "start_ns" in jr]
+        if intervals:
+            try:
+                union_j, union_s, n_samples = integrate_rapl_log(rapl_log, intervals)
+                rapl.update(status="rapl-log (privileged sampler)",
+                            arm_total_j=round(union_j, 1), union_s=round(union_s, 2),
+                            samples=n_samples)
+            except Exception as e:
+                rapl["status"] = f"rapl-log failed ({type(e).__name__})"
 
     # Real stage evidence from this arm's Spark event log.
     log_file = max(eventlog_dir.glob("*"), key=lambda p: p.stat().st_mtime)
@@ -244,12 +307,16 @@ def main():
     for arm_name, arm in arms.items():
         tot_j = tot_g = 0.0
         arm_jobs = {}
+        modelled = {job: arm["jobs"][job]["wall_s"] * POWER_W_MODEL
+                    for job in ("flex", "critical") if arm["jobs"].get(job, {}).get("ok")}
+        rapl_total = arm["rapl"].get("arm_total_j")
+        scale = (rapl_total / sum(modelled.values())) if rapl_total and modelled else 1.0
         for job in ("flex", "critical"):
             jr = arm["jobs"][job]
             if not jr.get("ok"):
                 arm_jobs[job] = jr
                 continue
-            energy_j = jr["wall_s"] * POWER_W_MODEL
+            energy_j = modelled[job] * scale
             ci = trace.ci_at(jr["warped_start_epoch"])
             gco2 = energy_j_to_gco2(energy_j, ci)
             warped_finish = jr["warped_start_epoch"] + jr["wall_s"] * WARP
@@ -260,15 +327,18 @@ def main():
                 flex_gco2[arm_name] = gco2
             rec = {"arm": arm_name, "job": job, "ok": True, "wall_s": round(jr["wall_s"], 2),
                    "warped_start": iso(jr["warped_start_epoch"]), "ci_gco2_kwh": round(ci, 2),
-                   "energy_j_modelled": round(energy_j, 1),
-                   "energy_source": "modelled-28W-host-calibrated (RAPL root-only)" if arm["rapl"]["arm_total_j"] is None else "modelled-28W (RAPL arm total in summary)",
+                   "energy_j": round(energy_j, 1),
+                   "energy_j_modelled28w": round(modelled[job], 1),
+                   "energy_source": ("RAPL package arm-total apportioned by wallx28W model"
+                                     if rapl_total else "modelled-28W-host-calibrated (RAPL root-only)"),
                    "gco2": round(gco2, 3), "deadline_miss_warped": bool(miss)}
             arm_jobs[job] = rec
             rows_out.append(rec)
         summary["arms"][arm_name] = {
             "jobs": arm_jobs, "fair": arm["fair"], "stages": arm["stages"],
             "stage_s_sum": arm["stage_s_sum"], "pools_seen_in_eventlog": arm["pools_seen"],
-            "rapl_package": arm["rapl"], "total_energy_j_modelled": round(tot_j, 1),
+            "rapl_package": arm["rapl"], "rapl_scale_vs_modelled28w": round(scale, 3),
+            "total_energy_j": round(tot_j, 1),
             "total_gco2": round(tot_g, 3),
             "gate_released_warped": iso(arm["jobs"]["flex"]["warped_start_epoch"]) if arm["jobs"].get("flex", {}).get("ok") else None,
         }
