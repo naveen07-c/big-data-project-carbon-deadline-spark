@@ -54,7 +54,7 @@ the Hermes Gatekeeper during serialized integration merges (guide §7.2).
 
 Post-integration follow-through (user-directed "do it" + push authorization):
 
-- `integration/spark_harness.py` + `tests/lane_a/test_spark_harness.py`
+- `integration/spark_harness.py` + `tests/test_spark_harness.py`
   (13 tests): real Spark job → event log → BD-01 stack bridge. Lenient event
   parser verified against a captured Spark 3.5.10 event log (real schema uses
   "Number of Tasks" inside "Stage Info"); feeds the REAL
@@ -62,7 +62,7 @@ Post-integration follow-through (user-directed "do it" + push authorization):
   13 artifacts per run (results.csv, summary.json, fairscheduler.xml,
   executor_plan.json, stage_energy.csv, 4 PNGs, demo_report.md,
   showcase_summary.json, mapping.json).
-- `tools/rapl_live_validate.py`: live RAPL validation. Domain discovery works
+- `scripts/rapl_live_validate.py`: live RAPL validation. Domain discovery works
   unprivileged (this host: package-0, core, uncore, psys); energy_uj is 0400
   root-only → privileged run is a manual sudo one-liner (validator exits 2 +
   prints it). Platform blocks piping the .env password into sudo -S.

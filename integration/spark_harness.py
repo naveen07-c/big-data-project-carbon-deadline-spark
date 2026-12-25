@@ -11,7 +11,7 @@ Bridges the merged BD-01 stack to a live Apache Spark run (next-phase item:
                                    -> STAGE_ENERGY_COLUMNS rows (energy model:
                                    duration_s * power_w, source="simulated";
                                    RAPL ground truth needs root — see
-                                   tools/rapl_live_validate.py)
+                                   scripts/rapl_live_validate.py)
     match_manifest()               intended workload stages -> real Spark stage
                                    ids (name-pattern match, earliest completion)
     build_dag()                    manifest + real durations -> DAGSpec
@@ -505,7 +505,7 @@ def _demo_report(mode: str, comparison: dict, mapping: dict, unmapped: List[dict
         "",
         f"- Stage durations / task counts: **{'REAL (Spark event log)' if mode.startswith('real') else 'SYNTHETIC (--skip-spark)'}**",
         "- Stage energy: **simulated** contract model (energy_j = duration_s * 200 W). "
-        "RAPL ground truth requires root on bare metal: `sudo -E python3 tools/rapl_live_validate.py`",
+        "RAPL ground truth requires root on bare metal: `sudo -E python3 scripts/rapl_live_validate.py`",
         "- Operational carbon: energy_j_to_gco2 against the synthetic trace.",
         "- **Aggregation-semantics note:** baselines aggregate CI time-weighted over "
         "stage windows; BD-01 decisions use point CI at the planned start (both "

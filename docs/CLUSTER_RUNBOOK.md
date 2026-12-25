@@ -18,8 +18,8 @@ phases that cannot complete on the orchestration host: (1) RAPL live validation
   `run_bd01_pipeline` vs the FIFO baseline on identical real durations, and
   writes results.csv / summary.json / fairscheduler.xml / executor_plan.json /
   stage_energy.csv / plots / demo_report.md. Unit-tested (11 tests,
-  `tests/lane_a/test_spark_harness.py`).
-- `tools/rapl_live_validate.py` — live RAPL validation against real sysfs
+  `tests/test_spark_harness.py`).
+- `scripts/rapl_live_validate.py` — live RAPL validation against real sysfs
   counters (domain discovery works unprivileged; counter reads need root).
 
 Honesty labels used everywhere: durations/task-counts are REAL from the event
@@ -33,7 +33,7 @@ On this host `energy_uj` is mode 0400 root:root and passwordless sudo is not
 configured, so the privileged read must be run by a human:
 
 ```bash
-sudo -E /usr/bin/python3 /home/naveen/big-data-project-carbon-deadline-spark/tools/rapl_live_validate.py --seconds 5
+sudo -E /usr/bin/python3 /home/naveen/big-data-project-carbon-deadline-spark/scripts/rapl_live_validate.py --seconds 5
 ```
 
 What it does: discovers RAPL domains (this host: package-0, core, uncore, psys),

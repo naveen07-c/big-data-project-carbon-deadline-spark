@@ -1,6 +1,6 @@
 """Shared pytest configuration for BD-01.
 
-Puts the repository root on sys.path so both lanes can do
+Puts the repository root on sys.path so tests can do
 ``from contracts.interfaces import ...`` regardless of where pytest is
 invoked from. Orchestrator-owned: lane workers must not edit this file.
 """

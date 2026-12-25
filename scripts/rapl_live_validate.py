@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """BD-01 RAPL live validation — exercise telemetry.rapl_reader against real sysfs.
 
-The unit tests (tests/lane_b/test_rapl_reader.py, 20 tests) cover the reader
+The unit tests (tests/test_rapl_reader.py, 20 tests) cover the reader
 logic on a mock sysfs tree. This tool validates the same code path on REAL
 hardware counters: domain discovery, raw reads, wraparound-aware deltas via
 max_energy_range_uj, and power_w math over a measured interval with built-in
@@ -11,7 +11,7 @@ energy_uj is mode 0400 root:root on most Linux hosts, so live reads need
 root. Run manually (the agent cannot and must not sudo with a piped
 password):
 
-    sudo -E /usr/bin/python3 tools/rapl_live_validate.py [--seconds 5]
+    sudo -E /usr/bin/python3 scripts/rapl_live_validate.py [--seconds 5]
 
 Exit codes:
   0  live validation PASSED

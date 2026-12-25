@@ -105,7 +105,7 @@ class CarbonIntensityTrace:
 
         Reference implementation (orchestrator, Phase 0 fix — Lane B's
         data_pipeline.india_grid must return traces that satisfy these
-        invariants; tests/lane_b pins them):
+        invariants; tests/ pin them):
           - empty trace -> raise ValueError
           - t before first point -> first value; after last -> last value
           - between samples -> linear interpolation
@@ -274,7 +274,7 @@ INDIA_CEA_EF_GCO2_PER_KWH = INDIA_CEA_EF_TCO2_PER_MWH * 1000.0  # 675.0
 #                  now_epoch: float,
 #                  capacity_stages_per_slot: int = 1,
 #                  ci_lookahead_s: float = 3600.0) -> SchedulePlan
-#       Two-phase heuristic (per report/implementation_research.md):
+#       Two-phase heuristic (per docs/implementation_research.md):
 #         phase 1 — profile: slack + critical classification.
 #         phase 2 — defer: non-critical, deferrable stages may shift to the
 #           lowest-CI window within their slack, respecting precedence
