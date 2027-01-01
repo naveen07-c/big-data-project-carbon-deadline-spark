@@ -70,3 +70,28 @@ def test_replay_charges_idle_energy_before_last_job():
     assert bd01["active_gco2"] < fifo["active_gco2"]
     assert bd01["gco2"] > fifo["gco2"]
     assert bd01["misses"] == 0
+
+
+def test_idle_aware_gate_uses_predicted_carbon_cost_of_waiting():
+    actual = trace([900, 500, 500])
+    jobs = [Job("job", "q3", 0, True, 180)]
+    charged = replay("bd01_idle_aware", 0, actual, actual, jobs, 3600, 28, 8)
+    free = replay("bd01_idle_aware", 0, actual, actual, jobs, 3600, 28, 0)
+    assert charged["gate_s"] == 0
+    assert free["gate_s"] == 3600
+
+
+def test_package_accounting_sums_distinct_package_streams(tmp_path):
+    start = 50 * 10**9
+    logs = []
+    for name, power_uj in [("one", 600), ("two", 900)]:
+        path = tmp_path / name
+        path.write_text(f"{start} 0\n{start + 10**9} {power_uj}\n")
+        logs.append((name, path, 10000))
+    jobs = [dict(key="a", arrival_s=0, release_epoch=0, flexible=False, estimate_s=1,
+                 submit_ns=0, first_task_ns=0, end_ns=10**9)]
+    args = SimpleNamespace(rapl_log=None, rapl_node=logs, warp=1, slack_hours=0)
+    result = account(jobs, start, 0, 0, trace([600, 600]), args)
+    assert result["packages"]["one"]["energy_j"] == pytest.approx(0.0006)
+    assert result["packages"]["two"]["energy_j"] == pytest.approx(0.0009)
+    assert result["energy_j"] == pytest.approx(0.0015)

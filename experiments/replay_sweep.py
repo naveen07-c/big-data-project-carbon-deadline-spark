@@ -11,8 +11,10 @@ from contracts.interfaces import CarbonIntensityPoint, CarbonIntensityTrace, ene
 from data_pipeline.india_grid import load_clean_trace
 from experiments.live_sweep import ARMS, release_epoch, scenario
 from experiments.sweep_metrics import mean_ci, write_csv
+from scheduler.carbon_policy import _candidate_starts
 
 HOUR = 3600
+REPLAY_ARMS = (*ARMS, "bd01_idle_aware")
 
 
 def window(trace, epochs, start, finish, max_gap):
@@ -26,9 +28,33 @@ def window(trace, epochs, start, finish, max_gap):
     return CarbonIntensityTrace(trace.zone, points, trace.source)
 
 
+def idle_aware_release(job, start, forecast, slack_s, slots, busy_w, idle_w):
+    arrival = start + job.arrival_s
+    if not job.flexible or slack_s == 0:
+        return arrival
+    duration = job.estimate_s
+    candidates = _candidate_starts(arrival, slack_s, forecast, HOUR)
+
+    def predicted_cost(epoch):
+        active = busy_w * duration * mean_ci(forecast, epoch, epoch + duration)
+        wait = epoch - arrival
+        idle = idle_w * wait * mean_ci(forecast, arrival, epoch) if wait else 0
+        return active + idle, epoch
+
+    allowed = [epoch for epoch in candidates if epoch == arrival or int(epoch // HOUR) not in slots]
+    target = min(allowed, key=predicted_cost)
+    if target > arrival:
+        slots.add(int(target // HOUR))
+    return target
+
+
 def replay(arm, start, actual, forecast, jobs, slack_s, busy_w, idle_w, concurrency=2):
     slots = set()
-    pending = [(release_epoch(arm, job, start, forecast, slack_s, slots), job) for job in jobs]
+    if arm == "bd01_idle_aware":
+        pending = [(idle_aware_release(job, start, forecast, slack_s, slots, busy_w, idle_w), job)
+                   for job in jobs]
+    else:
+        pending = [(release_epoch(arm, job, start, forecast, slack_s, slots), job) for job in jobs]
     active = []
     finished = []
     now = start
@@ -117,7 +143,7 @@ def main():
                     fifo = replay("fifo", start, actual, actual, jobs, slack_h * HOUR,
                                   args.busy_w, args.idle_w)
                     for forecast_name, decisions in envelope:
-                        for arm in ARMS:
+                        for arm in REPLAY_ARMS:
                             outcome = fifo if arm == "fifo" else replay(
                                 arm, start, actual, decisions, jobs, slack_h * HOUR,
                                 args.busy_w, args.idle_w)

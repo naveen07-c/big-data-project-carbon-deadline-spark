@@ -18,7 +18,7 @@ from scripts.live_experiment import POOL_XML
 
 ARMS = ("fifo", "fair", "bd01", "dsfs_energy", "carbon_only", "lwa")
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_TRACE = REPO / "results/live/india_grid_trace_2026-12-24.csv"
+DEFAULT_TRACE = REPO / "results/review/traces/india-live.csv"
 
 
 @dataclass(frozen=True)
@@ -164,6 +164,23 @@ def run_trial(args, directory, arm, start, trace, jobs, pools):
     return trial
 
 
+def write_json(path, value):
+    temporary = path.with_suffix(".json.tmp")
+    temporary.write_text(json.dumps(value, indent=2) + "\n")
+    temporary.replace(path)
+
+
+def rapl_node(value):
+    try:
+        name, logfile, max_uj = value.split(",", 2)
+        limit = int(max_uj)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Use NAME,LOG,MAX_UJ for each package") from exc
+    if not name or not logfile or limit <= 0:
+        raise argparse.ArgumentTypeError("Package names and paths are required with a positive MAX_UJ")
+    return name, Path(logfile).resolve(), limit
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
@@ -186,6 +203,8 @@ def main():
     parser.add_argument("--in-flight", type=int, default=2)
     parser.add_argument("--rapl-log", type=Path)
     parser.add_argument("--rapl-max-uj", type=int)
+    parser.add_argument("--rapl-node", type=rapl_node, action="append",
+                        help="Repeated NAME,LOG,MAX_UJ package counters on synchronized hosts")
     args = parser.parse_args()
     if (args.jobs < 2 or min(args.repeats, args.warp, args.partitions, args.in_flight,
                              *args.estimate_s) <= 0
@@ -193,7 +212,10 @@ def main():
             or not 0 <= args.flexible_share <= 1
             or len(set(args.hours)) != len(args.hours) or len(set(args.arms)) != len(args.arms)):
         parser.error("Invalid trial dimensions; hours and arms must be unique")
-    if args.rapl_log and not args.rapl_max_uj:
+    node_names = [name for name, _, _ in args.rapl_node or []]
+    if len(set(node_names)) != len(node_names) or (args.rapl_log and "local-package" in node_names):
+        parser.error("Each RAPL package name must be unique")
+    if args.rapl_log and (not args.rapl_max_uj or args.rapl_max_uj < 0):
         parser.error("--rapl-log requires --rapl-max-uj")
     args.out = args.out.resolve()
     args.data = args.data.resolve()
@@ -221,7 +243,7 @@ def main():
         if any(value != previous.get(key) for key, value in metadata.items() if key not in volatile):
             parser.error("Resume options differ from the saved manifest")
     else:
-        manifest.write_text(json.dumps(metadata, indent=2) + "\n")
+        write_json(manifest, metadata)
     pools.write_text(POOL_XML)
     for hour, repeat in blocks:
         arms = list(args.arms)
@@ -236,7 +258,7 @@ def main():
                 directory.rename(args.out / f"interrupted-{time.time_ns()}-{name}")
             trial = run_trial(args, directory, arm, origin + hour * 3600, trace, jobs, pools)
             trial.update(hour=hour, repeat=repeat, load_after=os.getloadavg())
-            (args.out / name / "trial.json").write_text(json.dumps(trial, indent=2) + "\n")
+            write_json(result_file, trial)
             print(f"{name}: {trial['runtime_s']:.2f}s, {trial['energy_j']} J", flush=True)
         write_summary(args.out)
 

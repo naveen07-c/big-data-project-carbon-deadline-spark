@@ -1,5 +1,9 @@
 # BD-01 Live Experiment — Real Spark + FAIR Pools + Real India CI Trace (2026-12-25)
 
+This is the archived peak-start demonstration. Its energy and CO₂ estimates
+cover active job windows from one run per arm. The follow-up evaluates
+[repeated TPC-DS trials and waiting energy](../../docs/REVIEW_RESULTS.md).
+
 Host: this machine (12 cores, 14 GB RAM). Stack: OpenJDK 25.0.5.1 + CPython 3.12.8
 (uv standalone venv) + PySpark/Spark **3.5.10**, `local[4]`. Script:
 `scripts/live_experiment.py`. Raw evidence committed alongside this report

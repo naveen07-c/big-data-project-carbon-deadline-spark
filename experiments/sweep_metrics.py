@@ -71,21 +71,27 @@ def rapl_samples(path, max_uj, begin, end):
     return points
 
 
+def counter_at(ns, times, readings):
+    i = bisect.bisect_left(times, ns)
+    if times[i] == ns:
+        return readings[i]
+    fraction = (ns - times[i - 1]) / (times[i] - times[i - 1])
+    return readings[i - 1] + fraction * (readings[i] - readings[i - 1])
+
+
 def account(jobs, wall_start, mono_start, start, trace, args):
     end = max(job["end_ns"] for job in jobs)
     boundaries = {mono_start, end}
+    nodes = getattr(args, "rapl_node", None) or []
     if args.rapl_log:
-        samples = rapl_samples(args.rapl_log, args.rapl_max_uj, wall_start,
-                               wall_start + end - mono_start)
+        nodes = [("local-package", args.rapl_log, args.rapl_max_uj), *nodes]
+    counters = {}
+    for node, logfile, max_uj in nodes:
+        samples = rapl_samples(logfile, max_uj, wall_start, wall_start + end - mono_start)
         times = [ns - wall_start + mono_start for ns, _ in samples]
         boundaries.update(ns for ns in times if mono_start < ns < end)
-
-        def energy_at(ns):
-            i = bisect.bisect_left(times, ns)
-            if times[i] == ns:
-                return samples[i][1] / 1e6
-            fraction = (ns - times[i - 1]) / (times[i] - times[i - 1])
-            return (samples[i - 1][1] + fraction * (samples[i][1] - samples[i - 1][1])) / 1e6
+        counters[node] = times, [uj / 1e6 for _, uj in samples]
+    by_node = {node: {"energy_j": 0.0, "gco2": 0.0, "idle_j": 0.0} for node in counters}
 
     def ci_epoch(ns):
         return start + (ns - mono_start) / 1e9 * args.warp
@@ -108,20 +114,28 @@ def account(jobs, wall_start, mono_start, start, trace, args):
                    arrival_to_task_s=first_s - arrival_s, runtime_s=finish_s - submit_s,
                    turnaround_s=finish_s - arrival_s, deadline_s=deadline_s,
                    deadline_miss=finish_s > deadline_s,
-                   attributed_energy_j=0.0 if args.rapl_log else None,
-                   attributed_gco2=0.0 if args.rapl_log else None)
+                   attributed_energy_j=0.0 if counters else None,
+                   attributed_gco2=0.0 if counters else None)
     if ci_epoch(end) > trace.points[-1].epoch_s:
         raise ValueError("Trial exceeded supplied carbon trace coverage")
     idle_j = idle_g = active_j = active_g = idle_s = 0.0
     times_sorted = sorted(boundaries)
     for left, right in zip(times_sorted, times_sorted[1:]):
         active = [job for job in jobs if job["first_task_ns"] <= left < job["end_ns"]]
-        joules = energy_at(right) - energy_at(left) if args.rapl_log else 0
-        gco2 = energy_j_to_gco2(joules, (trace.ci_at(ci_epoch(left)) + trace.ci_at(ci_epoch(right))) / 2)
+        ci = (trace.ci_at(ci_epoch(left)) + trace.ci_at(ci_epoch(right))) / 2
+        joules = 0.0
+        for node, (times, readings) in counters.items():
+            delta = counter_at(right, times, readings) - counter_at(left, times, readings)
+            joules += delta
+            by_node[node]["energy_j"] += delta
+            by_node[node]["gco2"] += energy_j_to_gco2(delta, ci)
+            if not active:
+                by_node[node]["idle_j"] += delta
+        gco2 = energy_j_to_gco2(joules, ci)
         if active:
             active_j += joules
             active_g += gco2
-            if args.rapl_log:
+            if counters:
                 for job in active:
                     job["attributed_energy_j"] += joules / len(active)
                     job["attributed_gco2"] += gco2 / len(active)
@@ -131,13 +145,14 @@ def account(jobs, wall_start, mono_start, start, trace, args):
             idle_s += (right - left) / 1e9
     return dict(jobs=jobs, start_epoch=start, wall_start_ns=wall_start,
                 wall_end_ns=wall_start + end - mono_start,
-                energy_source="rapl_package" if args.rapl_log else "unavailable",
+                energy_source="rapl_package" if counters else "unavailable",
                 runtime_s=(end - mono_start) / 1e9, idle_s=idle_s,
-                energy_j=active_j + idle_j if args.rapl_log else None,
-                gco2=active_g + idle_g if args.rapl_log else None,
-                idle_j=idle_j if args.rapl_log else None, idle_gco2=idle_g if args.rapl_log else None,
-                active_j=active_j if args.rapl_log else None,
-                active_gco2=active_g if args.rapl_log else None,
+                energy_j=active_j + idle_j if counters else None,
+                gco2=active_g + idle_g if counters else None,
+                idle_j=idle_j if counters else None, idle_gco2=idle_g if counters else None,
+                active_j=active_j if counters else None,
+                active_gco2=active_g if counters else None,
+                packages=by_node,
                 deadline_misses=sum(job["deadline_miss"] for job in jobs),
                 flexible_misses=sum(job["deadline_miss"] for job in jobs if job["flexible"]),
                 queue_s=statistics.mean(job["queue_s"] for job in jobs),
@@ -149,7 +164,7 @@ def account(jobs, wall_start, mono_start, start, trace, args):
 def write_csv(path, rows):
     if rows:
         with path.open("w", newline="") as output:
-            writer = csv.DictWriter(output, fieldnames=list(rows[0]))
+            writer = csv.DictWriter(output, fieldnames=list(rows[0]), lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
 
@@ -163,7 +178,7 @@ def write_summary(directory):
         if "hour" in row:
             matched[row["hour"], row["repeat"]][row["arm"]] = row
     complete = [block for block in matched.values() if set(block) == arms]
-    trials, jobs, groups, paired = [], [], defaultdict(list), []
+    trials, jobs, groups, paired, packages = [], [], defaultdict(list), [], []
     for block in complete:
         baseline = block.get("fifo")
         digests = {tuple((job["key"], job["result_sha256"]) for job in trial["jobs"])
@@ -173,7 +188,9 @@ def write_summary(directory):
         for arm, trial in block.items():
             info = {k: trial[k] for k in ("hour", "repeat", "arm")}
             jobs.extend({**info, **job} for job in trial["jobs"])
-            trials.append({k: v for k, v in trial.items() if k not in ("jobs", "event_logs")})
+            packages.extend({**info, "package": name, **metrics}
+                            for name, metrics in trial.get("packages", {}).items())
+            trials.append({k: v for k, v in trial.items() if k not in ("jobs", "event_logs", "packages")})
             groups[str(trial["hour"]), arm].append(trial)
             groups["all", arm].append(trial)
             if baseline and baseline["gco2"] and trial["gco2"] is not None:
@@ -200,6 +217,7 @@ def write_summary(directory):
 
     write_csv(directory / "trials.csv", trials)
     write_csv(directory / "jobs.csv", jobs)
+    write_csv(directory / "packages.csv", packages)
     write_csv(directory / "summary.csv", summary)
     write_csv(directory / "paired.csv", paired)
 

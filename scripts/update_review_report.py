@@ -1,0 +1,167 @@
+"""Update the team-supplied BD-01 report with the archived review results."""
+import argparse
+from pathlib import Path
+
+from docx import Document
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+
+from experiments.review_report import live_tables, read_csv
+
+BRANCH = "github.com/naveen07-c/big-data-project-carbon-deadline-spark/tree/review/experimental-validation"
+
+
+def replace(paragraph, content):
+    if paragraph.runs:
+        paragraph.runs[0].text = content
+        for run in paragraph.runs[1:]:
+            run.text = ""
+    else:
+        paragraph.add_run(content)
+
+
+def insert_table(document, before, headers, rows):
+    table = document.add_table(rows=1, cols=len(headers))
+    table.style = "Normal Table"
+    table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    table.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
+    for i, row in enumerate([headers, *rows]):
+        cells = table.rows[0].cells if i == 0 else table.add_row().cells
+        for cell, value in zip(cells, row):
+            paragraph = cell.paragraphs[0]
+            paragraph.paragraph_format.space_after = Pt(4)
+            paragraph.paragraph_format.space_before = Pt(4)
+            run = paragraph.add_run(value)
+            run.font.size = Pt(9)
+            run.bold = i == 0
+            if i == 0:
+                shading = OxmlElement("w:shd")
+                shading.set(qn("w:fill"), "24435B")
+                cell._tc.get_or_add_tcPr().append(shading)
+                run.font.color.rgb = RGBColor.from_string("FFFFFF")
+    before._p.addprevious(table._tbl)
+
+
+def update(source, results, destination):
+    document = Document(source)
+    paragraphs = document.paragraphs
+    expected = {13: "Abstract", 88: "6. Results and Discussion", 103: "7. Limitations",
+                116: "8. Conclusion", 124: "9. GitHub Repository"}
+    if any(paragraphs[i].text != title for i, title in expected.items()):
+        raise ValueError("Expected the supplied BD01_Report_Final_BD44.docx structure")
+    heading, primary, hourly, pooled = live_tables(results / "live_repeats")
+    bd, fifo = pooled["bd01"], pooled["fifo"]
+    studies = read_csv(results / "replay_summary.csv")
+    base = next(row for row in studies if row["zone"] == "IN" and row["forecast"] == "day_lag"
+                and row["arm"] == "bd01" and row["slack_h"] == "4" and row["flexible_share"] == "0.5")
+    delta = float(bd["gco2_mean"]) / float(fifo["gco2_mean"]) - 1
+    outcome = f"{100 * abs(delta):.1f}% {'higher' if delta >= 0 else 'lower'}"
+    changes = {
+        14: ("BD-01 defers flexible Spark jobs into lower-carbon windows within their deadlines and submits urgent "
+             "work to a high-priority FAIR pool. The review experiment ran TPC-DS q3 and q42 with six launch hours, "
+             "five repetitions per hour and six scheduling policies. RAPL package energy was measured through "
+             f"completion, including the wait. BD-01 averaged {float(bd['gco2_mean']):.5f} g estimated CO₂ per trial "
+             f"versus {float(fifo['gco2_mean']):.5f} g for FIFO, {outcome} by the ratio of means. "
+             "Replays on historical India and Great Britain traces distinguish active-window carbon savings from "
+             "the carbon cost of keeping a machine powered while work is deferred."),
+        19: ("This project evaluates when flexible Spark work can shift to cleaner hours while preserving deadlines. "
+             "The follow-up compares FIFO, FAIR, BD-01, DSFS-style energy-only, carbon-only, and the "
+             "non-interrupting adaptation of Let’s Wait Awhile."),
+        60: "4. Dataset",
+        71: ("The original peak-start run used two synthetic Spark jobs. The follow-up executes q3 and q42 on "
+             "Parquet tables projected from dsdgen TPC-DS SF1 data. These decision-support queries join store sales "
+             "to item and date dimensions and aggregate actual query results."),
+        80: ("The archival arm ran two synthetic jobs once. The repeated study randomized six arms within each "
+             "of 30 paired blocks, with four TPC-DS queries in each trial."),
+        81: ("The repeated study used a 600× trace clock. The 23-hour live arrival pilot used a 3,600× trace clock. "
+             "Job runtimes and queueing are reported in wall-clock seconds."),
+        82: ("The archival measurement covers active job windows. The new measurements cover first arrival to "
+             "last completion and include all package energy drawn during waiting."),
+        90: "Table 8A. Archived peak-start results",
+        93: ("In the single peak-start demonstration, active-window estimated CO₂ was 0.117 g under BD-01 and "
+             "0.147 g under FIFO. Starting at 830.87 g CO₂/kWh favored a move to the later 658.63 g CO₂/kWh period. "
+             "The result describes that launch hour and accounting boundary."),
+        97: ("Archived active-window package energy fell from 635.3 J to 611.2 J. Flexible-job attributed energy "
+             "rose from 438.1 J to 504.1 J. The lower grid intensity explains the flexible job's lower attributed CO₂."),
+        105: "Historical grid intensity is provider-estimated. The replay evaluates linked hourly and half-hourly records with complete coverage.",
+        106: "TPC-DS SF1 exercises analytical SQL plans with joins and aggregation. Its individual queries complete in seconds on this host.",
+        108: "Five repetitions per sampled hour estimate job and energy variation on one desktop.",
+        109: "The follow-up includes energy from the whole trial while using compressed carbon time. A physical day of idling requires validation.",
+        110: "RAPL covers the CPU package, including background OS activity. Per-query emissions allocate measured active intervals among concurrent queries.",
+        111: "Forecast validation is confined to historical replay. The archived GB API does not identify forecast issue times.",
+        114: "The live gate controls job submissions. An additional q3 experiment controls a materialized workflow boundary between two Spark actions.",
+        117: ("Carbon-intensity shifts lowered active-period emissions in some cases. Once the trial includes waiting, "
+              f"mean estimated package CO₂ under BD-01 was {outcome} than FIFO in the repeated local run. "
+              "The net benefit depends on launch hour, slack, and whether a host incurs energy cost while waiting."),
+        120: "Repeat the workload on dedicated hardware at physical-time or explicitly power-modelled waiting intervals.",
+        121: "Validate forecast lead time with forecasts recorded at actual decision time.",
+        122: "Run multi-minute TPC-DS jobs on three or more physical worker nodes with one synchronized package-energy stream per package.",
+        123: "Validate a native Spark task-set scheduling integration for individual stages.",
+        127: f"Review revision and artifacts at {BRANCH}",
+        131: "python -m experiments.live_sweep --help",
+        132: ("The repository's review protocol gives the dataset preparation, Spark configuration, RAPL access, "
+              "full command line, run manifest, and reporting method."),
+    }
+    for i, value in changes.items():
+        replace(paragraphs[i], value)
+
+    before = paragraphs[103]
+    before.insert_paragraph_before("6.5 Repeated TPC-DS results", "Heading 2")
+    before.insert_paragraph_before("Table 8B. Measured package energy and estimated emissions, mean ± sample SD", "Report caption")
+    keep = [0, 1, 2, 3, 4, 6, 8]
+    insert_table(document, before, [heading[i] for i in keep], [[row[i] for i in keep] for row in primary])
+    before.insert_paragraph_before(
+        "Each paired comparison uses FIFO from the same launch hour and repetition. Savings above zero "
+        "indicate lower estimated package emissions. The package window begins at first arrival and ends "
+        "at last query completion.", "Report body")
+    before.insert_paragraph_before("Table 8C. BD-01 results by sampled launch hour", "Report caption")
+    insert_table(document, before,
+                 ["Launch (IST)", "n", "g CO₂", "Savings (%)", "Min (%)", "Max (%)"], hourly)
+    image = before.insert_paragraph_before()
+    image.add_run().add_picture(str(results / "start_time_savings.png"), width=Inches(6.3))
+    before.insert_paragraph_before(
+        "Figure 5. Paired observations at sampled live starts and modelled outcomes over 24 hourly starts.",
+        "Report caption")
+    before.insert_paragraph_before("6.6 Mixed arrivals and forecast sensitivity", "Heading 2")
+    before.insert_paragraph_before(
+        "A separate live pilot ran twelve TPC-DS queries across a compressed 23-hour arrival span. "
+        "The replay study uses archived India and Great Britain grid estimates and varies launch hour, "
+        "deadline slack, flexible share, forecast source, and assumed idle power. On the India previous-day "
+        f"forecast replay with 4 hours of slack and 50% flexible work, BD-01 averaged "
+        f"{float(base['active_saving_mean']):.2f}% active-only saving and {float(base['saving_mean']):.2f}% "
+        "full-duration saving at 8 W idle power. The repository includes the other region, policy, and sensitivity results.",
+        "Report body")
+
+    answers = document.tables[-2]
+    result_texts = [
+        "The peak-start pilot saved 20.4% within active windows. Repeated package-inclusive results are in Table 8B.",
+        "The archival urgent job finished sooner under BD-01. The follow-up reports queue and deadline outcomes by arm.",
+        "Waiting power changed the direction of the measured package-inclusive comparison. Grid placement alone favored deferral when execution moved to cleaner times.",
+        "The archived simulation was effectively tied with energy-only. The follow-up compares six policies with live TPC-DS queries.",
+    ]
+    for row, content in zip(answers.rows[1:], result_texts):
+        replace(row.cells[-1].paragraphs[0], content)
+
+    before = paragraphs[133]
+    before.insert_paragraph_before("9.1 Contributions and provenance", "Heading 2")
+    disclosures = [
+        "Naveen Shankar commissioned this experimental follow-up and it was published through his repository account. Codex assisted with implementation, experiment execution and analysis, and drafting the report revisions.",
+        "Mohan Surendra is a co-author of the supplied team submission. His individual implementation and writing contributions require his confirmation. The same account appears in the repository history examined, so commit metadata alone cannot establish the authors’ division of work.",
+        "The historical formatting script credits the BD-36 literature survey as the visual reference for fonts, margins, title block, and tables. This revision uses the BD-01 report supplied under the BD44 filename as its layout source. The experimental evidence and analysis are specific to BD-01.",
+        "The team should confirm individual contributions and any earlier AI use before submission. The repository includes the follow-up disclosure and viva preparation notes.",
+    ]
+    for text in disclosures:
+        before.insert_paragraph_before(text, "Report body")
+
+    document.save(destination)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("results", type=Path)
+    parser.add_argument("destination", type=Path)
+    args = parser.parse_args()
+    update(args.source, args.results, args.destination)

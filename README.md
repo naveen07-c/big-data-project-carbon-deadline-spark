@@ -2,7 +2,16 @@
 
 **Theme 1: Spark Performance & Optimization — Big Data Analytics Project**
 
-> Energy-efficient scheduling is not carbon-efficient scheduling: grid carbon intensity varies by hour. This project designs a deadline-constrained, carbon-aware Spark scheduler that shifts deferrable stages to low-carbon periods using real carbon-intensity traces, subject to explicit user deadlines, with RAPL-measured energy.
+BD-01 schedules deadline-constrained Spark work against time-varying grid carbon intensity. The live implementation controls job submission and uses Spark FAIR pools. The stage planner is evaluated in simulation, with a separate Spark prototype for an explicit materialization boundary.
+
+## Review follow-up
+
+- [Results from the review experiments](docs/REVIEW_RESULTS.md)
+- [Experiment protocol and reproduction](docs/REVIEW_PROTOCOL.md)
+- [Updated results, traces, and evidence](results/review/)
+- [Contributions, formatting provenance, and AI disclosure](docs/CONTRIBUTIONS.md)
+
+The archived peak-hour demonstration is described in [results/live](results/live/LIVE_REPORT.md). Its 20.4% estimated CO₂ reduction covers the union of active job windows in one run per arm and omits waiting energy.
 
 ---
 
@@ -15,9 +24,10 @@ big_data_project/
 ├── scheduler/ contracts/ integration/ telemetry/ baselines/ data_pipeline/ experiments/
 │                                    ← project code (DAG, carbon policy, Spark harness,
 │                                      RAPL reader, India CI/smart-city pipelines, baselines)
-├── tests/                           ← test suite (281 tests)
+├── tests/                           ← test suite
 ├── results/live/                    ← live experiment outputs (LIVE_REPORT.md, results.csv,
 │                                      summary.json, plots, Spark event logs, real CI trace)
+├── results/review/                  ← repeated Spark trials and historical trace replay
 ├── docs/                            ← deliverable documents & logs
 │   ├── implementation_research.md           ← detailed implementation research (Spark internals, RAPL,
 │   │                                          carbon APIs, existing systems, architecture)
@@ -45,9 +55,9 @@ big_data_project/
 |------|--------|
 | **Base paper** | Ishak et al., *Enhancing Task Management in Apache Spark Through Energy-Efficient Data Segregation and Time-Based Scheduling (DSFS)*, IEEE Access, Vol. 12, pp. 105080–105095, 2024. [DOI](https://doi.org/10.1109/ACCESS.2024.3435705) |
 | **Base-paper limitation** | DSFS is energy-only: no grid carbon intensity, no explicit deadlines, no RAPL validation |
-| **Novelty** | Deadline-constrained, carbon-aware stage deferral on Spark 3.5; India grid (POSOCO/NLDC) carbon traces; RAPL-measured energy |
+| **Novelty** | Deadline-aware job submission on Spark 3.5; simulated stage planning; package RAPL and historical grid carbon traces |
 | **Problem** | Minimize Σ E_s(r_s)·CI(t_s) subject to deadlines, precedence, capacity — NP-hard; two-phase heuristic (stage profiling + carbon-aware list scheduling) |
-| **Datasets** | Smart-city (traffic, air quality), HiBench; carbon traces (India grid, 5-min); Spark 3.5 |
+| **Datasets** | Synthetic jobs, TPC-DS q3/q42, hourly India and half-hourly Great Britain carbon traces |
 | **Metrics** | gCO₂/job, Energy (J, RAPL), deadline-miss rate, makespan, carbon-reduction %, scheduler overhead |
 | **Syllabus units** | Unit 2 (Big Data Processing Frameworks), Unit 3 (Performance Optimization & Scheduling) |
 
@@ -74,7 +84,7 @@ python scripts/bd01_match_bd36_style.py # regenerates BD-01 write-up .docx in do
 
 The `.docx` binaries are generated artifacts (not stored in git) — run the scripts above to rebuild them.
 
-## 🚀 Planned implementation (see `docs/implementation_research.md`)
+## Stage-scheduling design proposal
 
 ```
 ┌──────────────┐   ┌──────────────┐   ┌──────────────────┐   ┌─────────────────┐
