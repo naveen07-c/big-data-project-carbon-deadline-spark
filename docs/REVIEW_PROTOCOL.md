@@ -50,6 +50,11 @@ python -m experiments.live_sweep --data /absolute/path/to/parquet \
 python -m experiments.archive_trials experiments/results/review-repeated /absolute/path/to/archive
 ```
 
+For the 23-hour mixed-arrival run, use the same inputs and replace the design options with
+`--hours 13 --repeats 1 --jobs 12 --span-hours 23 --warp 3600 --slack-hours 4`.
+For the q3 boundary experiment, run
+`python -m experiments.workflow_gate --data /absolute/path/to/parquet --trace results/review/traces/india-live.csv --out experiments/results/review-workflow --hour 13`.
+
 Omit `--hours` to run all 24 offsets. Use `--resume` with identical experiment options to keep completed trials and isolate interrupted directories. With no package sampler configured, the harness reports timings and leaves energy and emissions blank. TPC-DS data and full raw Spark event logs remain in the local generated directories. The archive includes each trial record, the minimum Spark event fields needed to verify groups, pools and first-task timestamps, and raw package-counter readings.
 
 On three or four physical Spark workers, use `--master spark://HOST:PORT` and place the Parquet inputs on a shared path that appears at the same absolute path on all workers. Synchronize the driver and host clocks, collect one sample stream per package throughout the experiment, and expose each stream to the driver. Pass `--rapl-node WORKER-PKG,LOG,MAX_UJ` for each measured package. Include the driver's counter if it belongs inside the measurement boundary. Package totals are exported separately. All workers must belong to the same carbon region for the current conversion. An executor on the same physical package must share that package's single sample stream. The workflow prototype gates a second Spark action after a Parquet materialization. A Spark listener can observe native stages, while actual control of native task-set submission would require scheduler integration.

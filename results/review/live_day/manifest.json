@@ -1,0 +1,130 @@
+{
+  "data": "/tmp/bd01-review-tpcds-parquet",
+  "resume": false,
+  "out": "/home/naveen/Music/big-data_project/big-data-project-carbon-deadline-spark/experiments/results/review-day",
+  "trace": "results/review/traces/india-live.csv",
+  "repeat_day": false,
+  "hours": [
+    13
+  ],
+  "repeats": 1,
+  "arms": [
+    "fifo",
+    "fair",
+    "bd01",
+    "dsfs_energy",
+    "carbon_only",
+    "lwa"
+  ],
+  "seed": 431,
+  "jobs": 12,
+  "span_hours": 23.0,
+  "slack_hours": 4.0,
+  "flexible_share": 0.5,
+  "warp": 3600.0,
+  "estimate_s": [
+    1.5,
+    1.0
+  ],
+  "master": "local[4]",
+  "partitions": 8,
+  "in_flight": 2,
+  "rapl_log": "/tmp/bd01-review-rapl-ns.log",
+  "rapl_max_uj": 262143328850,
+  "rapl_node": null,
+  "trace_sha256": "33fdb2f9045c98d9638af3d2c5c6f26e0dfd63ad8e5fbe84df1b32fb6f48bef3",
+  "trace_source": "India Energy Atlas modelled metered_npp cea_v22",
+  "trace_start_epoch": 1798088400.0,
+  "spark": "3.5.10",
+  "host_load_initial": [
+    2.4755859375,
+    2.68310546875,
+    2.09521484375
+  ],
+  "jobs_manifest": [
+    {
+      "key": "job-000",
+      "query": "q3",
+      "arrival_s": 0.0,
+      "flexible": false,
+      "estimate_s": 1.5
+    },
+    {
+      "key": "job-001",
+      "query": "q42",
+      "arrival_s": 7527.272727272727,
+      "flexible": true,
+      "estimate_s": 1.0
+    },
+    {
+      "key": "job-002",
+      "query": "q42",
+      "arrival_s": 15054.545454545454,
+      "flexible": false,
+      "estimate_s": 1.0
+    },
+    {
+      "key": "job-003",
+      "query": "q3",
+      "arrival_s": 22581.81818181818,
+      "flexible": true,
+      "estimate_s": 1.5
+    },
+    {
+      "key": "job-004",
+      "query": "q3",
+      "arrival_s": 30109.090909090908,
+      "flexible": false,
+      "estimate_s": 1.5
+    },
+    {
+      "key": "job-005",
+      "query": "q42",
+      "arrival_s": 37636.36363636364,
+      "flexible": true,
+      "estimate_s": 1.0
+    },
+    {
+      "key": "job-006",
+      "query": "q42",
+      "arrival_s": 45163.63636363636,
+      "flexible": false,
+      "estimate_s": 1.0
+    },
+    {
+      "key": "job-007",
+      "query": "q3",
+      "arrival_s": 52690.90909090909,
+      "flexible": true,
+      "estimate_s": 1.5
+    },
+    {
+      "key": "job-008",
+      "query": "q3",
+      "arrival_s": 60218.181818181816,
+      "flexible": false,
+      "estimate_s": 1.5
+    },
+    {
+      "key": "job-009",
+      "query": "q42",
+      "arrival_s": 67745.45454545454,
+      "flexible": true,
+      "estimate_s": 1.0
+    },
+    {
+      "key": "job-010",
+      "query": "q42",
+      "arrival_s": 75272.72727272728,
+      "flexible": false,
+      "estimate_s": 1.0
+    },
+    {
+      "key": "job-011",
+      "query": "q3",
+      "arrival_s": 82800.0,
+      "flexible": true,
+      "estimate_s": 1.5
+    }
+  ]
+}

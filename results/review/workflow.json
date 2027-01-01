@@ -1,0 +1,12 @@
+{
+  "rows": 89,
+  "start_epoch": 1798135200.0,
+  "filter_s": 0.8253681659989525,
+  "aggregate_start_s": 12.000838177998958,
+  "gate_s": 11.175470012000005,
+  "target_epoch": 1798142400.0,
+  "ci_after_filter": 818.3431890761852,
+  "ci_at_target": 814.65,
+  "finish_s": 12.485515580003266,
+  "deadline_miss": false
+}

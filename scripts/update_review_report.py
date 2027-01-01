@@ -11,7 +11,7 @@ from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 from lxml import etree
 
-from experiments.review_report import live_tables, read_csv
+from experiments.review_report import LABELS, live_tables, mean_sd, read_csv
 
 BRANCH = "github.com/naveen07-c/big-data-project-carbon-deadline-spark/tree/review/experimental-validation"
 
@@ -109,7 +109,7 @@ def update(source, results, destination, source_pdf=None):
              "the carbon cost of keeping a machine powered while work is deferred."),
         19: ("This project evaluates when flexible Spark work can shift to cleaner hours while preserving deadlines. "
              "The follow-up compares FIFO, FAIR, BD-01, DSFS-style energy-only, carbon-only, and the "
-             "non-interrupting adaptation of Let’s Wait Awhile."),
+             "non-interrupting adaptation of Let’s Wait Awhile [22]."),
         60: "4. Dataset",
         71: ("The original peak-start run used two synthetic Spark jobs. The follow-up executes q3 and q42 on "
              "Parquet tables projected from dsdgen TPC-DS SF1 data. These decision-support queries join store sales "
@@ -175,6 +175,23 @@ def update(source, results, destination, source_pdf=None):
         "full-duration saving at 8 W idle power. The repository includes the other region, policy, and sensitivity results.",
         "Report body")
 
+    day = read_csv(results / "live_day/summary.csv")
+    day_rows = [
+        [LABELS[row["arm"]], mean_sd(row, "energy_j"), mean_sd(row, "idle_j"),
+         mean_sd(row, "gco2", 5), mean_sd(row, "turnaround_s"),
+         mean_sd(row, "deadline_misses", 0)]
+        for row in day if row["hour"] == "all"
+    ]
+    before.insert_paragraph_before("Table 8D. Compressed 23-hour Spark pilot, one run per arm", "Report caption")
+    insert_table(document, before,
+                 ["Arm", "Package J", "Idle J", "g CO₂", "Turnaround s", "Misses / 12"], day_rows)
+
+    repository = document.tables[-1]
+    replace(repository.rows[-2].cells[-1].paragraphs[0], "288 automated tests")
+    direct = repository.add_row().cells
+    direct[0].text = "results/review/, experiments/"
+    direct[1].text = "Follow-up results, trace replay, and experiment runner"
+
     answers = document.tables[-2]
     result_texts = [
         "The peak-start pilot saved 20.4% within active windows. Repeated package-inclusive results are in Table 8B.",
@@ -195,6 +212,18 @@ def update(source, results, destination, source_pdf=None):
     ]
     for text in disclosures:
         before.insert_paragraph_before(text, "Report body")
+
+    document.add_paragraph(
+        "[22] Wiesner, P., Behnke, I., Scheinert, D., Gontarska, K., & Thamsen, L. (2021). "
+        "Let’s Wait Awhile: How Temporal Workload Shifting Can Reduce Carbon Emissions in the Cloud. "
+        "https://arxiv.org/abs/2110.13234", "Report reference")
+    document.add_paragraph(
+        "[23] National Energy System Operator. Carbon Intensity API, Great Britain. "
+        "https://api.carbonintensity.org.uk/", "Report reference")
+    document.add_paragraph(
+        "[24] Apache Spark. TPC-DS query definitions for Spark 3.5. "
+        "https://github.com/apache/spark/tree/v3.5.0/sql/core/src/test/resources/tpcds",
+        "Report reference")
 
     if source_pdf:
         refresh_toc(document, source_pdf)

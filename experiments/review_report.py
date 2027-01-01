@@ -127,7 +127,7 @@ Six sampled launch times across the 24-hour trace window beginning at 10:30 IST 
 
 {table(heading, primary)}
 
-BD-01's mean paired savings were **{float(bd['saving_pct_mean']):.1f}%** against FIFO, with a median of {float(bd['saving_pct_median']):.1f}% and observed values from {float(bd['saving_pct_min']):.1f}% to {float(bd['saving_pct_max']):.1f}%. Its mean waiting and other no-query energy was {float(bd['idle_j_mean']):.2f} J per trial. It missed {round(float(bd['deadline_misses_mean']) * expected)} of {expected * manifest['jobs']} query deadlines.
+BD-01's mean paired savings were **{float(bd['saving_pct_mean']):.1f}%** against FIFO, with a median of {float(bd['saving_pct_median']):.1f}% and observed values from {float(bd['saving_pct_min']):.1f}% to {float(bd['saving_pct_max']):.1f}%. Mean no-query energy, which includes waiting, was {float(bd['idle_j_mean']):.2f} J per trial. It missed {round(float(bd['deadline_misses_mean']) * expected)} of {expected * manifest['jobs']} query deadlines, including {round(float(bd['flexible_misses_mean']) * expected)} flexible-query deadlines.
 
 {table(['BD-01 start (IST)', 'n', 'g CO₂', 'Mean ± SD saving %', 'Min %', 'Max %'], hourly)}
 
