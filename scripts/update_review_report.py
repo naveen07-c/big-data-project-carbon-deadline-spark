@@ -1,5 +1,7 @@
 """Update the team-supplied BD-01 report with the archived review results."""
 import argparse
+import subprocess
+from copy import deepcopy
 from pathlib import Path
 
 from docx import Document
@@ -7,6 +9,7 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
+from lxml import etree
 
 from experiments.review_report import live_tables, read_csv
 
@@ -44,7 +47,45 @@ def insert_table(document, before, headers, rows):
     before._p.addprevious(table._tbl)
 
 
-def update(source, results, destination):
+def refresh_toc(document, source_pdf):
+    text = subprocess.check_output(["pdftotext", "-layout", str(source_pdf), "-"], text=True)
+    pages = [set(line.strip() for line in page.splitlines()) for page in text.split("\f")]
+    def find(node, query):
+        return etree.XPath(query, namespaces={"w": document._element.nsmap["w"]})(node)
+
+    controls = find(document._element, ".//w:sdt/w:sdtContent")
+    toc = next(control for control in controls if find(control, ".//w:instrText"))
+    entries = {find(p, ".//w:t")[0].text: p for p in find(toc, "./w:p") if find(p, ".//w:hyperlink")}
+    headings = [p for p in document.paragraphs if p.style.name in ("Heading 1", "Heading 2")]
+    next_id = max(int(mark.get(qn("w:id"))) for mark in document._element.xpath(".//w:bookmarkStart")) + 1
+    template = entries["6.4 Comparison with baselines (RQ4)"]
+    previous = None
+    for heading in headings:
+        title = heading.text.strip()
+        page = next((number for number, lines in enumerate(pages, 1) if number > 2 and title in lines), None)
+        if page is None:
+            raise ValueError(f"Heading absent from the rendered PDF: {title}")
+        entry = entries.get(title)
+        if entry is None:
+            entry = deepcopy(template)
+            previous.addnext(entry)
+            bookmark = f"ReviewHeading{next_id}"
+            anchor = OxmlElement("w:bookmarkStart")
+            anchor.set(qn("w:id"), str(next_id))
+            anchor.set(qn("w:name"), bookmark)
+            heading._p.append(anchor)
+            end = OxmlElement("w:bookmarkEnd")
+            end.set(qn("w:id"), str(next_id))
+            heading._p.append(end)
+            find(entry, ".//w:hyperlink")[0].set(qn("w:anchor"), bookmark)
+            next_id += 1
+        name, number = find(entry, ".//w:hyperlink//w:t")
+        name.text = title
+        number.text = str(page)
+        previous = entry
+
+
+def update(source, results, destination, source_pdf=None):
     document = Document(source)
     paragraphs = document.paragraphs
     expected = {13: "Abstract", 88: "6. Results and Discussion", 103: "7. Limitations",
@@ -155,6 +196,8 @@ def update(source, results, destination):
     for text in disclosures:
         before.insert_paragraph_before(text, "Report body")
 
+    if source_pdf:
+        refresh_toc(document, source_pdf)
     document.save(destination)
 
 
@@ -163,5 +206,6 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("results", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--preview-pdf", type=Path)
     args = parser.parse_args()
-    update(args.source, args.results, args.destination)
+    update(args.source, args.results, args.destination, args.preview_pdf)

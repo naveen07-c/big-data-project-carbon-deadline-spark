@@ -15,6 +15,7 @@ from scheduler.carbon_policy import _candidate_starts
 
 HOUR = 3600
 REPLAY_ARMS = (*ARMS, "bd01_idle_aware")
+REVIEW_ORIGIN = datetime(2026, 12, 24, 5, tzinfo=timezone.utc).timestamp()
 
 
 def window(trace, epochs, start, finish, max_gap):
@@ -151,7 +152,7 @@ def main():
                             active_saving = 100 * (1 - outcome["active_gco2"] / fifo["active_gco2"])
                             grouped[trace.zone, forecast_name, slack_h, share, arm].append(
                                 (saving, active_saving, outcome["gate_s"], outcome["queue_s"], outcome["misses"]))
-                            if (trace.zone == "IN" and stamp.date().isoformat() == "2026-12-24"
+                            if (trace.zone == "IN" and REVIEW_ORIGIN <= start < REVIEW_ORIGIN + 24 * HOUR
                                     and slack_h == 4 and share == 0.5):
                                 hourly.append(dict(start_utc=stamp.isoformat(), forecast=forecast_name,
                                                    arm=arm, saving_pct=saving,

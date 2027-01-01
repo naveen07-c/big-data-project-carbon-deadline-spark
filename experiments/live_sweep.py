@@ -91,6 +91,8 @@ def run_trial(args, directory, arm, start, trace, jobs, pools):
     spark = (
         SparkSession.builder.master(args.master).appName(f"bd01-{directory.name}")
         .config("spark.eventLog.enabled", "true")
+        .config("spark.eventLog.compress", "false")
+        .config("spark.eventLog.rolling.enabled", "false")
         .config("spark.eventLog.dir", event_dir.as_uri())
         .config("spark.ui.enabled", "false")
         .config("spark.sql.shuffle.partitions", args.partitions)

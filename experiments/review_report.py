@@ -3,6 +3,7 @@ import argparse
 import csv
 import json
 import statistics
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 LABELS = {
@@ -41,10 +42,12 @@ def live_tables(sweep):
         for arm in LABELS if (row := pooled.get(arm))
     ]
     hourly = []
+    origin = datetime.fromtimestamp(json.loads((sweep / "manifest.json").read_text())["trace_start_epoch"],
+                                    tz=timezone(timedelta(hours=5, minutes=30)))
     for row in sorted((r for r in rows if r["arm"] == "bd01" and r["hour"] != "all"),
                       key=lambda row: int(row["hour"])):
-        hour = (10 + int(row["hour"])) % 24
-        hourly.append([f"{hour:02}:30", row["n"], mean_sd(row, "gco2", 5),
+        day = origin + timedelta(hours=int(row["hour"]))
+        hourly.append([day.strftime("%d %b %H:%M"), row["n"], mean_sd(row, "gco2", 5),
                        mean_sd(row, "saving_pct", 1), f"{float(row['saving_pct_min']):.1f}",
                        f"{float(row['saving_pct_max']):.1f}"])
     return heading, primary, hourly, pooled
@@ -76,7 +79,7 @@ def plot(results, target):
         rows = [r for r in replay if r["forecast"] == mode]
         ax.plot(range(len(rows)), [float(r["saving_pct"]) for r in rows], color=color, label=label)
     ax.axhline(0, color="#929aa6", lw=.9)
-    ax.set_xticks([0, 6, 12, 18, 23], ["05:30", "11:30", "17:30", "23:30", "04:30"])
+    ax.set_xticks([0, 6, 12, 18, 23], ["10:30", "16:30", "22:30", "04:30", "09:30"])
     ax.set(xlabel="Trace start time (IST)", ylabel="Modelled CO₂ savings vs FIFO (%)",
            title="India replay · 24 hourly starts")
     ax.grid(axis="y", alpha=.2)
@@ -120,11 +123,11 @@ def generate(results, markdown):
 
 ## Repeated Spark trials
 
-Six sampled launch hours × five repeats × six arms produced **{expected * len(pooled)} live trials** on TPC-DS SF1 (q3 and q42). Within a trial, the package measurement includes energy from first arrival through final completion. Values are mean ± sample SD, and positive paired savings favor the arm over FIFO. Query runtime is measured from submission to result return. Queue time is measured from eligibility to first Spark task.
+Six sampled launch times across the 24-hour trace window beginning at 10:30 IST on 24 December × five repeats × six arms produced **{expected * len(pooled)} live trials** on TPC-DS SF1 (q3 and q42). Within a trial, the package measurement includes energy from first arrival through final completion. Values are mean ± sample SD, and positive paired savings favor the arm over FIFO. Query runtime is measured from submission to result return. Queue time is measured from eligibility to first Spark task.
 
 {table(heading, primary)}
 
-BD-01's mean paired savings were **{float(bd['saving_pct_mean']):.1f}%** against FIFO, with a median of {float(bd['saving_pct_median']):.1f}% and observed values from {float(bd['saving_pct_min']):.1f}% to {float(bd['saving_pct_max']):.1f}%. Its mean waiting and other no-query energy was {float(bd['idle_j_mean']):.2f} J per trial.
+BD-01's mean paired savings were **{float(bd['saving_pct_mean']):.1f}%** against FIFO, with a median of {float(bd['saving_pct_median']):.1f}% and observed values from {float(bd['saving_pct_min']):.1f}% to {float(bd['saving_pct_max']):.1f}%. Its mean waiting and other no-query energy was {float(bd['idle_j_mean']):.2f} J per trial. It missed {round(float(bd['deadline_misses_mean']) * expected)} of {expected * manifest['jobs']} query deadlines.
 
 {table(['BD-01 start (IST)', 'n', 'g CO₂', 'Mean ± SD saving %', 'Min %', 'Max %'], hourly)}
 
@@ -140,7 +143,7 @@ The separate TPC-DS q3 workflow returned the same {gate['rows']} rows after a {g
 
 ## Multi-trace replay
 
-Replay spans 8–31 December 2026 and includes all 24 start hours on the India review day. The table shows mean paired savings versus FIFO for 4 hours of slack and 50% flexible work. Column headings identify different energy accounting assumptions. The idle-aware policy estimates the carbon cost of the entire extra wait before deferring and was evaluated only in replay.
+Replay spans 8–31 December 2026 and includes all 24 start hours on the India review day. The previous-day India signal had a mean absolute error of 13.66 g CO₂/kWh across 552 matching hourly inputs. The archived NESO forecasts had a mean absolute error of 14.58 g CO₂/kWh over 943 paired half-hour observations. The table shows mean paired savings versus FIFO for 4 hours of slack and 50% flexible work. Column headings identify different energy accounting assumptions. The idle-aware policy estimates the carbon cost of the entire extra wait before deferring and was evaluated only in replay.
 
 {table(['Grid', 'Forecast', 'Start windows', 'BD-01 at 8 W idle %', 'BD-01 active only %', 'BD-01 at 0 W idle %', 'Idle-aware at 8 W idle %'], replay_rows)}
 
