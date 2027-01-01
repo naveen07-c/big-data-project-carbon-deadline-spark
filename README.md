@@ -2,12 +2,14 @@
 
 **Theme 1: Spark Performance & Optimization — Big Data Analytics Project**
 
-BD-01 schedules deadline-constrained Spark work against time-varying grid carbon intensity. The live implementation controls job submission and uses Spark FAIR pools. The stage planner is evaluated in simulation, with a separate Spark prototype for an explicit materialization boundary.
+BD-01 schedules deadline-constrained Spark work against time-varying grid carbon intensity. The live implementation controls job submission and uses Spark FAIR pools. The stage planner is evaluated in simulation. Separate Spark prototypes test an explicit materialization boundary and an opt-in Spark driver overlay that holds a native result stage.
 
 ## Review follow-up
 
 - [Results from the review experiments](docs/REVIEW_RESULTS.md)
 - [Experiment protocol and reproduction](docs/REVIEW_PROTOCOL.md)
+- [Native Spark stage deferral and three-worker experiment](docs/NATIVE_SPARK.md)
+- [Original review checklist](docs/REVIEW_CHECKLIST.md)
 - [Updated results, traces, and evidence](results/review/)
 - [Contributions, formatting provenance, and AI disclosure](docs/CONTRIBUTIONS.md)
 

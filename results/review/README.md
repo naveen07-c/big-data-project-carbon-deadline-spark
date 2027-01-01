@@ -4,6 +4,7 @@
 
 - `live_repeats/` contains the six-hour, five-repeat TPC-DS Spark experiment with six arms.
 - `live_day/` contains the 12-query Spark pilot with mixed arrivals across 23 trace hours.
+- `native_stage/` contains the native stage timing, three-worker workload and shared package-counter evidence.
 - `workflow.json` and `workflow-events.jsonl.gz` record the q3 workflow-boundary smoke test.
 - `hourly_replay.csv` captures all 24 start times in the launch window beginning 24 December at 05:00 UTC. `replay_summary.csv` aggregates the wider historical replay. `zero_idle/` repeats the replay with zero incremental idle power.
 - `traces/` contains the raw provider replies and their cleaned derivatives. Trace providers and query versions are documented in the protocol.

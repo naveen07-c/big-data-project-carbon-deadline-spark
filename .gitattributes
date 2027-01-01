@@ -1,2 +1,4 @@
 # Preserve the recorded trace bytes so the run manifests' SHA-256 hashes remain valid.
 results/review/traces/*.csv -text whitespace=cr-at-eol
+# Unified patches contain single-space context lines.
+spark_native/*.patch whitespace=-blank-at-eol

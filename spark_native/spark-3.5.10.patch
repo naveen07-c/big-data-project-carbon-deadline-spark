@@ -1,0 +1,87 @@
+--- a/DAGScheduler.scala
++++ b/DAGScheduler.scala
+@@ -879,6 +879,7 @@
+               }
+               // data structures based on StageId
+               stageIdToStage -= stageId
++              bd01Scheduled -= stageId
+               logDebug("After removal of stage %d, remaining stages = %d"
+                 .format(stageId, stageIdToStage.size))
+             }
+@@ -1388,6 +1389,44 @@
+     }
+   }
+ 
++  // Accessed only on the DAGScheduler event thread.
++  private val bd01Scheduled = new HashMap[Int, Long]
++
++  private def bd01HoldStage(stage: Stage): Boolean = {
++    if (!stage.isInstanceOf[ResultStage] || stage.parents.isEmpty) return false
++    val deadlines = stage.jobIds.toSeq.flatMap(jobIdToActiveJob.get).map { job =>
++      Option(job.properties)
++        .flatMap(p => Option(p.getProperty("bd01.stage.releaseEpochMs")))
++        .flatMap(value => scala.util.Try(value.toLong).toOption)
++        .getOrElse(0L)
++    }
++    // An urgent or untagged dependent can use this stage immediately.
++    val epoch = if (deadlines.nonEmpty) deadlines.min else 0L
++    val now = System.currentTimeMillis()
++    if (epoch <= now) {
++      bd01Scheduled.remove(stage.id).foreach { release =>
++        logWarning(s"BD01_STAGE_RELEASE stage=${stage.id} time_ms=$now planned_ms=$release")
++      }
++      false
++    } else {
++      if (!bd01Scheduled.get(stage.id).contains(epoch)) {
++        bd01Scheduled(stage.id) = epoch
++        logWarning(s"BD01_STAGE_HOLD stage=${stage.id} time_ms=$now planned_ms=$epoch")
++        messageScheduler.schedule(new Runnable {
++          override def run(): Unit = eventProcessLoop.post(Bd01ReleaseStage(stage.id, epoch))
++        }, epoch - now, TimeUnit.MILLISECONDS)
++      }
++      true
++    }
++  }
++
++  private[scheduler] def bd01ReleaseStage(stageId: Int, epoch: Long): Unit = {
++    if (bd01Scheduled.get(stageId).contains(epoch)) {
++      stageIdToStage.get(stageId).filter(stage => activeJobForStage(stage).isDefined)
++        .foreach(submitStage)
++    }
++  }
++
+   /** Submits stage, but first recursively submits any missing parents. */
+   private def submitStage(stage: Stage): Unit = {
+     val jobId = activeJobForStage(stage)
+@@ -1405,7 +1444,9 @@
+           logDebug("missing: " + missing)
+           if (missing.isEmpty) {
+             logInfo("Submitting " + stage + " (" + stage.rdd + "), which has no missing parents")
+-            submitMissingTasks(stage, jobId.get)
++            if (!bd01HoldStage(stage)) {
++              submitMissingTasks(stage, jobId.get)
++            }
+           } else {
+             for (parent <- missing) {
+               submitStage(parent)
+@@ -3101,6 +3142,9 @@
+     case TaskSetFailed(taskSet, reason, exception) =>
+       dagScheduler.handleTaskSetFailed(taskSet, reason, exception)
+ 
++    case Bd01ReleaseStage(stageId, epoch) =>
++      dagScheduler.bd01ReleaseStage(stageId, epoch)
++
+     case ResubmitFailedStages =>
+       dagScheduler.resubmitFailedStages()
+ 
+--- a/DAGSchedulerEvent.scala
++++ b/DAGSchedulerEvent.scala
+@@ -31,6 +31,8 @@
+  */
+ private[scheduler] sealed trait DAGSchedulerEvent
+ 
++private[scheduler] case class Bd01ReleaseStage(stageId: Int, epoch: Long) extends DAGSchedulerEvent
++
+ /** A result-yielding job was submitted on a target RDD */
+ private[scheduler] case class JobSubmitted(
+     jobId: Int,

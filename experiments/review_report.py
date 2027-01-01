@@ -158,7 +158,7 @@ In the original peak-start test, active-window CO₂ was 0.117 g for BD-01 and 0
 - [Zero idle-power sensitivity](../results/review/zero_idle/replay_summary.csv)
 - [Experiment protocol, provenance, and reproduction](REVIEW_PROTOCOL.md)
 
-The live study used a shared single host and short SF1 queries. Package readings include other processes, and individual query emissions are attributed from package readings. RAPL captures CPU packages rather than total system electricity. Multi-minute benchmark runs on separate physical Spark workers and native stage interception remain future validation.
+The live study used a shared single host and short SF1 queries. Package readings include other processes, and individual query emissions are attributed from package readings. RAPL captures CPU packages rather than total system electricity. The [native-stage follow-up](NATIVE_SPARK.md) separately verifies a Spark result-stage hold and sustained TPC-DS workloads on three co-located workers. Multi-minute individual queries and physical per-node measurements remain open.
 """
     markdown.write_text(source)
 

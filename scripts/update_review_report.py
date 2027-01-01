@@ -109,6 +109,8 @@ def update(source, results, destination, source_pdf=None):
         and row["slack_h"] == "4" and row["flexible_share"] == "0.5"
     ]
     gate = json.loads((results / "workflow.json").read_text())
+    native_file = results / "native_stage/summary.json"
+    native_study = json.loads(native_file.read_text()) if native_file.exists() else None
     delta = float(bd["gco2_mean"]) / float(fifo["gco2_mean"]) - 1
     outcome = f"{100 * abs(delta):.1f}% {'higher' if delta >= 0 else 'lower'}"
     changes = {
@@ -153,7 +155,7 @@ def update(source, results, destination, source_pdf=None):
         120: "Repeat the workload on dedicated hardware at physical-time or explicitly power-modelled waiting intervals.",
         121: "Validate forecast lead time with forecasts recorded at actual decision time.",
         122: "Run multi-minute TPC-DS jobs on three or more physical worker nodes with one synchronized package-energy stream per package.",
-        123: "Validate a native Spark task-set scheduling integration for individual stages.",
+        123: "Extend and validate native stage deferral across retries, cancellation, shuffle stages, and physical workers.",
         127: f"Review revision and artifacts at {BRANCH}",
         131: "python -m experiments.live_sweep --help",
         132: ("The repository's review protocol gives the dataset preparation, Spark configuration, RAPL access, "
@@ -213,8 +215,39 @@ def update(source, results, destination, source_pdf=None):
     before.insert_paragraph_before(
         f"The q3 workflow returned the same {gate['rows']} rows as the unmodified query and {outcome_text}. "
         f"It held the second Spark action for {gate['gate_s']:.2f} seconds at a Parquet materialization boundary. "
-        "Native Spark stage deferral and measurements on physical worker nodes remain untested.",
+        "This workflow uses the regular Spark driver.",
         "Report body")
+
+    if native_study:
+        control, native = native_study["arms"]
+        stage = native["native_stage"]
+        before.insert_paragraph_before("6.8 Native stage deferral and three Spark workers", "Heading 2")
+        before.insert_paragraph_before(
+            f"An opt-in Spark 3.5.10 driver overlay held native result stage {stage['stage_id']} for "
+            f"{stage['hold_s']:.2f} seconds after its parent completed. Its first task started after the planned "
+            "release. An urgent q42 query completed during the hold, and the two arms returned identical query results. "
+            "Spark logs show three worker endpoints and three executor JVMs on a single physical host.",
+            "Report body")
+        native_rows = [
+            [title, f"{arm['workload_seconds']:.2f}", str(arm["queries"]),
+             f"{arm['max_query_seconds']:.2f}", f"{arm['package_workload_energy']['energy_j']:.2f}"]
+            for title, arm in (("Gate disabled", control), ("Native gate", native))
+        ]
+        insert_table(document, before, "Table 8F. Sustained TPC-DS runs on three co-located Spark workers",
+                     ["Arm", "Workload s", "Queries", "Longest query s", "Host-package J"], native_rows)
+        before.insert_paragraph_before(
+            "The workload repeatedly ran TPC-DS SF1 q3 and q42 for at least two minutes in each arm. "
+            "Individual queries completed in seconds. The probe preceded the sustained workload. "
+            "One shared RAPL counter measured the host package, so the energy totals do not identify separate "
+            "worker consumption. Both sustained runs completed the same number of queries. One trial per arm limits the energy comparison. "
+            f"The separate timing probe used {control['package_probe_energy']['energy_j']:.2f} package J with the gate "
+            f"disabled and {native['package_probe_energy']['energy_j']:.2f} package J with the gate enabled. "
+            "These are single observations that include waiting.",
+            "Report body")
+        replace(paragraphs[113], "The repeated study ran in local mode. A second test used three Spark worker "
+                "endpoints and three executor JVMs on the same physical machine.")
+        replace(paragraphs[114], "The unmodified Spark path gates jobs or a materialized workflow boundary. "
+                "The experimental driver overlay also holds an eligible native result stage before task submission.")
 
     repository = document.tables[-1]
     replace(repository.rows[-2].cells[-1].paragraphs[0], "288 automated tests")

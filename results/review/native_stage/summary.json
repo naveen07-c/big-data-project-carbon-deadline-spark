@@ -1,0 +1,111 @@
+{
+  "physical_hosts": 1,
+  "package_counters": 1,
+  "patch_sha256": "6c039995749b44dc3e4e01e32dce44bb3b56d267aaf7544117e1b122224afc06",
+  "arms": [
+    {
+      "arm": "control",
+      "master": "local-cluster[3,1,640]",
+      "spark": "3.5.10",
+      "workers": [
+        "127.0.0.1:40653",
+        "127.0.0.1:43411",
+        "127.0.0.1:45489"
+      ],
+      "executor_hosts": {
+        "0": "127.0.0.1",
+        "2": "127.0.0.1",
+        "1": "127.0.0.1"
+      },
+      "sustained_tasks": {
+        "1": 1680,
+        "2": 1674,
+        "0": 1686
+      },
+      "workload_seconds": 121.176425135,
+      "queries": 140,
+      "max_query_seconds": 1.320095637,
+      "package_workload_energy": {
+        "counter": "intel-rapl:0/package-0",
+        "energy_j": 2590.9410224079243,
+        "estimated_gco2": 0.552087865894878
+      },
+      "package_probe_energy": {
+        "counter": "intel-rapl:0/package-0",
+        "energy_j": 89.99620443003211,
+        "estimated_gco2": 0.017279206849750203
+      },
+      "trace_start": 1798167600.0,
+      "trace_release": 1798167600.0,
+      "result_digests": {
+        "q3": [
+          89,
+          "e3416fb9fba4c4ba2e5bfc80cd870d1cb02a9be7e3b884fcd2948dbe89512446"
+        ],
+        "q42": [
+          10,
+          "22ea3db15d3690f5af0d2da5f365944c6d3dbcb0f47c3c085741abbba2bfffa1"
+        ]
+      },
+      "native_stage": null
+    },
+    {
+      "arm": "native",
+      "master": "local-cluster[3,1,640]",
+      "spark": "3.5.10",
+      "workers": [
+        "127.0.0.1:36559",
+        "127.0.0.1:38423",
+        "127.0.0.1:40251"
+      ],
+      "executor_hosts": {
+        "1": "127.0.0.1",
+        "2": "127.0.0.1",
+        "0": "127.0.0.1"
+      },
+      "sustained_tasks": {
+        "2": 1670,
+        "1": 1693,
+        "0": 1677
+      },
+      "workload_seconds": 120.371756098,
+      "queries": 140,
+      "max_query_seconds": 1.504132647,
+      "package_workload_energy": {
+        "counter": "intel-rapl:0/package-0",
+        "energy_j": 2525.6009511589405,
+        "estimated_gco2": 0.5530408254044801
+      },
+      "package_probe_energy": {
+        "counter": "intel-rapl:0/package-0",
+        "energy_j": 211.65694591203274,
+        "estimated_gco2": 0.038650591782880286
+      },
+      "trace_start": 1798167600.0,
+      "trace_release": 1798178400.0,
+      "result_digests": {
+        "q3": [
+          89,
+          "e3416fb9fba4c4ba2e5bfc80cd870d1cb02a9be7e3b884fcd2948dbe89512446"
+        ],
+        "q42": [
+          10,
+          "22ea3db15d3690f5af0d2da5f365944c6d3dbcb0f47c3c085741abbba2bfffa1"
+        ]
+      },
+      "native_stage": {
+        "stage_id": 14,
+        "parents": [
+          13
+        ],
+        "hold_ms": 1798827298222,
+        "release_ms": 1798827314543,
+        "planned_ms": 1798827314537,
+        "stage_submitted_ms": 1798827314546,
+        "stage_first_task_ms": 1798827314571,
+        "urgent_finished_ms": 1798827300100,
+        "hold_s": 16.321
+      }
+    }
+  ]
+}
