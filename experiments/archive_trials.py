@@ -45,11 +45,11 @@ def archive(source, out):
     if len(trials) != expected:
         raise ValueError(f"Expected {expected} trials, found {len(trials)}")
     out.mkdir(parents=True, exist_ok=False)
-    for name in ("manifest.json", "trials.csv", "jobs.csv", "summary.csv", "paired.csv",
-                 "fairscheduler.xml"):
+    for name in ("manifest.json", "trials.csv", "jobs.csv", "summary.csv", "fairscheduler.xml"):
         shutil.copyfile(source / name, out / name)
-    if (source / "packages.csv").is_file():
-        shutil.copyfile(source / "packages.csv", out / "packages.csv")
+    for name in ("paired.csv", "packages.csv"):
+        if (source / name).is_file():
+            shutil.copyfile(source / name, out / name)
     with gzip.open(out / "trial-records.jsonl.gz", "wt") as output:
         for _, trial in trials:
             output.write(json.dumps(trial, separators=(",", ":")) + "\n")

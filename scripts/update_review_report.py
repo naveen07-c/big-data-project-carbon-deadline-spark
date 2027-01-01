@@ -1,5 +1,6 @@
 """Update the team-supplied BD-01 report with the archived review results."""
 import argparse
+import json
 import subprocess
 from copy import deepcopy
 from pathlib import Path
@@ -25,17 +26,21 @@ def replace(paragraph, content):
         paragraph.add_run(content)
 
 
-def insert_table(document, before, headers, rows):
+def insert_table(document, before, caption, headers, rows):
+    title = before.insert_paragraph_before(caption, "Report caption")
+    title.paragraph_format.keep_with_next = True
     table = document.add_table(rows=1, cols=len(headers))
     table.style = "Normal Table"
     table.alignment = WD_TABLE_ALIGNMENT.CENTER
     table.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
     for i, row in enumerate([headers, *rows]):
-        cells = table.rows[0].cells if i == 0 else table.add_row().cells
-        for cell, value in zip(cells, row):
+        table_row = table.rows[0] if i == 0 else table.add_row()
+        table_row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+        for cell, value in zip(table_row.cells, row):
             paragraph = cell.paragraphs[0]
             paragraph.paragraph_format.space_after = Pt(4)
             paragraph.paragraph_format.space_before = Pt(4)
+            paragraph.paragraph_format.keep_with_next = i == 0
             run = paragraph.add_run(value)
             run.font.size = Pt(9)
             run.bold = i == 0
@@ -94,9 +99,16 @@ def update(source, results, destination, source_pdf=None):
         raise ValueError("Expected the supplied BD01_Report_Final_BD44.docx structure")
     heading, primary, hourly, pooled = live_tables(results / "live_repeats")
     bd, fifo = pooled["bd01"], pooled["fifo"]
+    trials = int(bd["n"])
+    deadline_misses = round(float(bd["deadline_misses_mean"]) * trials)
+    flexible_misses = round(float(bd["flexible_misses_mean"]) * trials)
     studies = read_csv(results / "replay_summary.csv")
-    base = next(row for row in studies if row["zone"] == "IN" and row["forecast"] == "day_lag"
-                and row["arm"] == "bd01" and row["slack_h"] == "4" and row["flexible_share"] == "0.5")
+    forecast_replays = [
+        row for row in studies
+        if row["arm"] == "bd01" and row["forecast"] != "perfect"
+        and row["slack_h"] == "4" and row["flexible_share"] == "0.5"
+    ]
+    gate = json.loads((results / "workflow.json").read_text())
     delta = float(bd["gco2_mean"]) / float(fifo["gco2_mean"]) - 1
     outcome = f"{100 * abs(delta):.1f}% {'higher' if delta >= 0 else 'lower'}"
     changes = {
@@ -110,6 +122,7 @@ def update(source, results, destination, source_pdf=None):
         19: ("This project evaluates when flexible Spark work can shift to cleaner hours while preserving deadlines. "
              "The follow-up compares FIFO, FAIR, BD-01, DSFS-style energy-only, carbon-only, and the "
              "non-interrupting adaptation of Let’s Wait Awhile [22]."),
+        59: "Table 3. Scheduling arms in the archived peak-start experiment",
         60: "4. Dataset",
         71: ("The original peak-start run used two synthetic Spark jobs. The follow-up executes q3 and q42 on "
              "Parquet tables projected from dsdgen TPC-DS SF1 data. These decision-support queries join store sales "
@@ -120,6 +133,7 @@ def update(source, results, destination, source_pdf=None):
              "Job runtimes and queueing are reported in wall-clock seconds."),
         82: ("The archival measurement covers active job windows. The new measurements cover first arrival to "
              "last completion and include all package energy drawn during waiting."),
+        86: "Table 7. Original live and simulated experiments",
         90: "Table 8A. Archived peak-start results",
         93: ("In the single peak-start demonstration, active-window estimated CO₂ was 0.117 g under BD-01 and "
              "0.147 g under FIFO. Starting at 830.87 g CO₂/kWh favored a move to the later 658.63 g CO₂/kWh period. "
@@ -150,15 +164,16 @@ def update(source, results, destination, source_pdf=None):
 
     before = paragraphs[103]
     before.insert_paragraph_before("6.5 Repeated TPC-DS results", "Heading 2")
-    before.insert_paragraph_before("Table 8B. Measured package energy and estimated emissions, mean ± sample SD", "Report caption")
-    keep = [0, 1, 2, 3, 4, 6, 8]
-    insert_table(document, before, [heading[i] for i in keep], [[row[i] for i in keep] for row in primary])
+    insert_table(document, before, "Table 8B. Measured package energy and estimated emissions, mean ± sample SD",
+                 heading[:8], [row[:8] for row in primary])
     before.insert_paragraph_before(
         "Each paired comparison uses FIFO from the same launch hour and repetition. Savings above zero "
         "indicate lower estimated package emissions. The package window begins at first arrival and ends "
-        "at last query completion.", "Report body")
-    before.insert_paragraph_before("Table 8C. BD-01 results by sampled launch hour", "Report caption")
-    insert_table(document, before,
+        f"at last query completion. BD-01 missed {deadline_misses} query deadlines, "
+        f"including {flexible_misses} flexible-query deadlines. The repository reports per-query outcomes "
+        "and paired savings for all arms.",
+        "Report body")
+    insert_table(document, before, "Table 8C. BD-01 results by sampled launch hour",
                  ["Launch (IST)", "n", "g CO₂", "Savings (%)", "Min (%)", "Max (%)"], hourly)
     image = before.insert_paragraph_before()
     image.add_run().add_picture(str(results / "start_time_savings.png"), width=Inches(6.3))
@@ -167,12 +182,7 @@ def update(source, results, destination, source_pdf=None):
         "Report caption")
     before.insert_paragraph_before("6.6 Mixed arrivals and forecast sensitivity", "Heading 2")
     before.insert_paragraph_before(
-        "A separate live pilot ran twelve TPC-DS queries across a compressed 23-hour arrival span. "
-        "The replay study uses archived India and Great Britain grid estimates and varies launch hour, "
-        "deadline slack, flexible share, forecast source, and assumed idle power. On the India previous-day "
-        f"forecast replay with 4 hours of slack and 50% flexible work, BD-01 averaged "
-        f"{float(base['active_saving_mean']):.2f}% active-only saving and {float(base['saving_mean']):.2f}% "
-        "full-duration saving at 8 W idle power. The repository includes the other region, policy, and sensitivity results.",
+        "A separate live pilot ran twelve TPC-DS queries across a compressed 23-hour arrival span.",
         "Report body")
 
     day = read_csv(results / "live_day/summary.csv")
@@ -182,9 +192,29 @@ def update(source, results, destination, source_pdf=None):
          mean_sd(row, "deadline_misses", 0)]
         for row in day if row["hour"] == "all"
     ]
-    before.insert_paragraph_before("Table 8D. Compressed 23-hour Spark pilot, one run per arm", "Report caption")
-    insert_table(document, before,
+    insert_table(document, before, "Table 8D. Compressed 23-hour Spark pilot, one run per arm",
                  ["Arm", "Package J", "Idle J", "g CO₂", "Turnaround s", "Misses / 12"], day_rows)
+
+    before.insert_paragraph_before("6.7 Replay sensitivity and workflow-boundary test", "Heading 2")
+    before.insert_paragraph_before(
+        "The replay varied deadline slack across 0, 2, 4 and 8 hours and the flexible share across "
+        "25%, 50% and 75%. Table 8E shows the case with 4 hours of slack and 50% flexible queries. "
+        "Positive values favor BD-01 over FIFO. The complete sweep is in the review evidence.",
+        "Report body")
+    replay_rows = [[
+        {"GB": "Great Britain", "IN": "India"}[row["zone"]],
+        {"neso_archive": "NESO archive", "day_lag": "Previous day"}[row["forecast"]],
+        row["n"], f"{float(row['active_saving_mean']):.2f}", f"{float(row['saving_mean']):.2f}",
+    ] for row in forecast_replays]
+    insert_table(document, before, "Table 8E. BD-01 replay with imperfect forecasts",
+                 ["Region", "Forecast", "Launch windows", "Active-only saving (%)", "Saving at 8 W idle (%)"],
+                 replay_rows)
+    outcome_text = "missed the deadline" if gate["deadline_miss"] else "met the deadline"
+    before.insert_paragraph_before(
+        f"The q3 workflow returned the same {gate['rows']} rows as the unmodified query and {outcome_text}. "
+        f"It held the second Spark action for {gate['gate_s']:.2f} seconds at a Parquet materialization boundary. "
+        "Native Spark stage deferral and measurements on physical worker nodes remain untested.",
+        "Report body")
 
     repository = document.tables[-1]
     replace(repository.rows[-2].cells[-1].paragraphs[0], "288 automated tests")

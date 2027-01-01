@@ -1,0 +1,2 @@
+# Preserve the recorded trace bytes so the run manifests' SHA-256 hashes remain valid.
+results/review/traces/*.csv -text whitespace=cr-at-eol
